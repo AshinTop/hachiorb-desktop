@@ -34,6 +34,8 @@ HachiOrb 是 Windows 桌面悬浮宠物（desktop pet），也为 **Codex、Curs
 2. 双击解压目录中的 `HachiOrb.exe`。桌面会出现动态表情球，系统托盘会显示 HachiOrb 图标。
 3. 右键小球或托盘图标打开菜单；按住鼠标左键拖动小球可调整位置。
 
+便携包中的 `licenses/` 目录包含 HachiOrb 和 Grok Ball 原版运行时的许可文本。重新分发便携包时，请保留这些文件。
+
 运行桌宠本身不需要安装 Node.js。当前构建未进行 Windows 代码签名，SmartScreen 可能显示未知发布者；请从本项目 Release 下载，并使用同一页面提供的 `.sha256` 文件核对 ZIP。
 
 ## 安装 Codex、Cursor 和 WorkBuddy Hook
@@ -98,4 +100,6 @@ HachiOrb 当前使用经固定提交和校验的 Grok Ball 原版动画运行时
 
 ## 开源许可
 
-HachiOrb 自有代码以 MIT License 发布，允许使用、修改、再发布和商业使用；分发时须保留版权声明与许可文本。完整条款见根目录 [`LICENSE`](LICENSE)。第三方代码仍适用各自的许可证与版权声明，不因 HachiOrb 的许可而改变。
+HachiOrb 的原创代码以 MIT License（SPDX：`MIT`）发布。你可以依照该许可证使用、修改、再发布或用于商业用途；分发时须附上 [`LICENSE`](LICENSE) 中的版权声明和许可文本。MIT 许可仅适用于 HachiOrb 的原创部分，不改变第三方组件各自的许可证和版权，也不授予 HachiOrb 名称或标识的商标使用权。
+
+当前使用的 Grok Ball 原版动画运行时采用独立的 MIT 许可证，版权声明见 [`third_party/LICENSE.grok-ball`](third_party/LICENSE.grok-ball)。Grok Ball Pro 是单独维护的 fork 项目，并非 HachiOrb 当前下载该运行时的来源；它的许可证和代码请以 [Grok Ball Pro 仓库](https://github.com/AshinTop/grok-ball-pro)为准。
