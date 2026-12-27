@@ -24,6 +24,10 @@ const files=[
  'integrations/agent-status.ps1',
  'integrations/workbuddy-hook.cjs'
 ];
+const licenseFiles=[
+ {source:'LICENSE',target:'licenses/HachiOrb-MIT.txt'},
+ {source:'third_party/LICENSE.grok-ball',target:'licenses/grok-ball-MIT.txt'}
+];
 function stagePortable({source=root,output=dest}={}){
  if(!fs.existsSync(output))throw Error('Portable output missing: '+output);
  for(const relative of files){
@@ -31,7 +35,12 @@ function stagePortable({source=root,output=dest}={}){
   if(!fs.existsSync(src))throw Error('Cannot stage missing file: '+relative);
   fs.mkdirSync(path.dirname(target),{recursive:true});fs.copyFileSync(src,target);
  }
+ for(const {source:relative,target:targetRelative} of licenseFiles){
+  const src=path.join(source,relative),target=path.join(output,targetRelative);
+  if(!fs.existsSync(src))throw Error('Cannot stage missing license: '+relative);
+  fs.mkdirSync(path.dirname(target),{recursive:true});fs.copyFileSync(src,target);
+ }
  return files;
 }
-if(require.main===module){const added=stagePortable();console.log('Staged '+added.length+' portable Hook files next to HachiOrb.exe');}
-module.exports={stagePortable,files};
+if(require.main===module){const added=stagePortable();console.log('Staged '+added.length+' portable Hook files and '+licenseFiles.length+' license texts next to HachiOrb.exe');}
+module.exports={stagePortable,files,licenseFiles};
