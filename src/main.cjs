@@ -2,6 +2,8 @@
 const {app,BrowserWindow,Tray,Menu,nativeImage,ipcMain,screen,clipboard,dialog} = require('electron');
 const path=require('node:path');
 const fs=require('node:fs');
+const {createDesk}=require('./desk.cjs');
+let desk;
 const {createBridge,EMOTION_STATE}=require('./bridge.cjs');
 const {agentName,stateName}=require('./status-display.js');
 const {verified}=require('../scripts/bootstrap.cjs');
@@ -19,6 +21,7 @@ const EMO_GROUPS={
 };
 const DEFAULTS={size:260,body:'classic',x:null,y:null,alwaysOnTop:true,followCursor:true,showStatus:true,locked:false,autostart:false};
 let settings,windowPet=null,tray=null,api=null,bridge=null,dragSession=null,lastPointerIgnore=false;
+let lastCursor='';
 let cursorTimer=null,statusTimer=null,savePath='';
 function saveSettings(){try{fs.writeFileSync(savePath,JSON.stringify(settings,null,2))}catch(e){console.warn('Settings not saved',e.message)}}
 function loadSettings(){
@@ -45,7 +48,7 @@ function normalizeDragSize(){
  windowPet.setBounds(fixedBounds(b,settings.size,area),false);
 }
 function defaultPosition(){const a=screen.getPrimaryDisplay().workArea;return {x:a.x+a.width-settings.size-28,y:a.y+a.height-settings.size-48}}
-function sendState(state){if(windowPet&&!windowPet.isDestroyed())windowPet.webContents.send('hachi:state',state);refreshTray();}
+function sendState(state){if(windowPet&&!windowPet.isDestroyed())windowPet.webContents.send('hachi:state',state);desk?.publish();}
 function applySettings(){
  if(windowPet&&!windowPet.isDestroyed()){
   windowPet.setAlwaysOnTop(settings.alwaysOnTop,'floating');
@@ -80,6 +83,7 @@ function makeMenu(){
  });
  const items=[
   {label:`HachiOrb · ${agentName(snapshot?.agent)} · ${stateName(snapshot)}`,enabled:false},
+  {label:'打开消息中心'+(desk?.mail.unread()?' · '+desk.mail.unread()+' 条未读':''),click:()=>desk.open()},
   {label:'四个 Agent 最近状态',submenu:agentMenu},
   {type:'separator'},
   {label:'显示 / 隐藏',click:()=>windowPet.isVisible()?windowPet.hide():windowPet.show()},
@@ -148,7 +152,14 @@ async function setupApp(){
   dialog.showErrorBox('缺少 Grok Ball Pro 动画','请先运行 start-windows.bat。它会校验并下载 AshinTop/grok-ball-pro 固定版本引擎，之后可以离线使用。');
   app.quit();return;
  }
- bridge=createBridge(sendState);
+ desk=createDesk({pet:()=>windowPet,status:()=>bridge.getState(),port:()=>api,settings:()=>({...settings}),
+  tray:refreshTray,changeBody,changeEmotion,groups:EMO_GROUPS,update:({key,value})=>{
+   if(key==='size'&&SIZES.includes(value))changeSize(value);
+   else if(['showStatus','followCursor','alwaysOnTop','locked'].includes(key)&&typeof value==='boolean'){
+    settings[key]=value;applySettings();
+   }
+  }});
+ bridge=createBridge(sendState,{mail:desk.mail});
  try{api=await bridge.listen(Number(process.env.HACHI_PORT)||4173)}catch(e){dialog.showErrorBox('状态接口启动失败',e.message);app.quit();return;}
  setupIPC();
  const start=settings.x===null||settings.y===null?defaultPosition():boundPosition(settings.x,settings.y,settings.size);
@@ -176,11 +187,11 @@ async function setupApp(){
  });
  windowPet.on('move',normalizeDragSize);
  windowPet.on('resize',normalizeDragSize);
- windowPet.once('ready-to-show',()=>{windowPet.showInactive();applySettings();});
+ windowPet.once('ready-to-show',()=>{windowPet.showInactive();applySettings();desk.publish();});
  await windowPet.loadFile(path.join(__dirname,'index.html'));
  tray=new Tray(nativeImage.createFromPath(path.join(ROOT,'assets/tray.png')));
  tray.on('click',()=>{if(windowPet.isVisible())windowPet.hide();else windowPet.showInactive()});
- tray.on('double-click',()=>windowPet.showInactive());
+ tray.on('double-click',()=>desk.open());
  refreshTray();
  // Return from expired completion/attention states to the next still-active Agent.
  statusTimer=setInterval(()=>bridge?.refresh(),2000);
@@ -189,6 +200,7 @@ async function setupApp(){
   const p=screen.getCursorScreenPoint(),b=windowPet.getBounds();
   const nx=Math.max(-1,Math.min(1,(p.x-b.x-b.width/2)/(b.width*.75)));
   const ny=Math.max(-1,Math.min(1,(p.y-b.y-b.height/2)/(b.height*.75)));
+  const key=nx+':'+ny; if(key===lastCursor)return; lastCursor=key;
   windowPet.webContents.send('hachi:cursor',{nx,ny});
  },80);
 }

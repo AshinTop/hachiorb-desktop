@@ -12,7 +12,7 @@ HachiOrb 是 Windows 桌面悬浮宠物（desktop pet），也为 **Codex、Curs
 
 ## Grok Ball Pro：9 款球体与 42 种表情
 
-HachiOrb v1.4.0 的**源码版**接入了 [AshinTop/grok-ball-pro](https://github.com/AshinTop/grok-ball-pro) 的 SVG 动画引擎，不是 GIF 或静态图片替代。球体与表情分别控制，AI Agent 状态联动仍可独立切换表情。
+HachiOrb v1.5.0 接入了 [AshinTop/grok-ball-pro](https://github.com/AshinTop/grok-ball-pro) 的 SVG 动画引擎，不是 GIF 或静态图片替代。球体与表情分别控制，AI Agent 状态联动仍可独立切换表情。
 
 | 球体 | ID | 球体 | ID |
 |---|---|---|---|
@@ -26,7 +26,16 @@ HachiOrb v1.4.0 的**源码版**接入了 [AshinTop/grok-ball-pro](https://githu
 
 表情菜单提供 **42 种表情**（原版 32 种，加上 Pro 的 `22–25`、`42–47` 共 10 种），包括思考、忙碌、完成、等待输入等。若想预览九球造型与更多动态表情，可访问 [Grok Ball Pro 演示](https://ashintop.github.io/grok-ball-pro/)。
 
-> **版本提示：** 上述功能已进入 v1.4.0 源码，但当前 GitHub Releases 的最新可下载 Windows 便携包仍是 **v1.3.1**。使用旧版 EXE 不会出现这九款球体；须自行构建 v1.4.0 源码，或等该版本正式发布后下载相应便携包。
+## v1.5 消息中心
+
+点击小球左上角的信封或双击小球。左侧显示每个工具最近上报的状态，等待授权优先于等待回答和表情试演。切换球体、预览 42 种表情，或让小球做出 12 组连贯反应。
+
+- 小助手离线查询任务、时间和未读数。
+- Grok Bot 可选接入社区版 gbot，同步回复、主动收件并发送文本。须先登录并单独安装兼容的 gbot。
+- 模型对话可接本地或 HTTPS Chat Completions 服务。
+- 本机消息桥支持令牌、去重、排队、回执和重启恢复。
+
+[查看接入步骤和隐私说明](INTEGRATIONS.md#消息中心--v15)
 
 ## 功能一览
 
@@ -46,7 +55,7 @@ HachiOrb v1.4.0 的**源码版**接入了 [AshinTop/grok-ball-pro](https://githu
 
 ## 下载和安装 Windows 便携版
 
-从 [GitHub Releases](https://github.com/AshinTop/hachiorb-desktop/releases) 下载**已经发布**的 Windows x64 ZIP，完整版本名称写在 Release 页面。截至 2026-11-20，最近一次发布的是 [v1.3.1](https://github.com/AshinTop/hachiorb-desktop/releases/tag/v1.3.1)；**v1.4.0 的九球切换功能尚未发布为 Windows 安装包**。正式发布时，预计文件名为 `HachiOrb-1.4.0-win32-x64.zip`。它是**便携包**，没有安装向导。
+从 [v1.5.0 下载页](https://github.com/AshinTop/hachiorb-desktop/releases/tag/v1.5.0) 获取 Windows x64 ZIP 和 SHA-256 校验文件。
 
 1. 将 ZIP **完整解压**到固定目录，例如 `C:\Apps\HachiOrb`。不要直接在压缩包里运行，也不要只复制 `HachiOrb.exe`；程序运行依赖必须和 EXE 放在一起。
 2. 双击解压目录中的 `HachiOrb.exe`。桌面会出现动态表情球，系统托盘会显示 HachiOrb 图标。
@@ -83,7 +92,7 @@ Hook 仅用于传递 Agent 状态，不读取或上传提示词、聊天正文�
 - **WorkBuddy 一直显示待机：** 检查安装器是否成功注册 WorkBuddy 插件，确认 `node --version` 为 22 或更新版本，然后完全退出 WorkBuddy 再打开。
 - **连接测试通过，状态仍不变化：** 连接测试只检查本机接口。还需确认 AI 工具触发了 Hook，并在事件发生时保持 HachiOrb 运行。
 - **提示配置格式不支持：** 安装器会保留原文件；检查配置目录中的 `.hachiorb-backup-*` 备份，再按照错误信息手动合并。
-- **找不到 9 款球体菜单：** 先确认你运行的是 v1.4.0 源码构建，而非当前 v1.3.1 Release 安装包；如是从源码启动，运行 `npm run fetch:engine` 以下载经校验的 Grok Ball Pro 引擎。
+- **找不到消息中心或 9 款球体** 请核对版本号并使用 v1.5.0 便携包。
 
 ## 更新 HachiOrb
 
@@ -106,16 +115,7 @@ npm run pack:win
 
 ## 测试与发布状态
 
-v1.4.0 本地源码快照已使用 **Node.js 22** 运行 `npm test`（51 项自动测试通过），覆盖 9 款球体清单、42 种表情映射、球体切换不重置 AI 状态、设置保存逻辑、Agent Hook 与拖动窗口几何逻辑等。测试通过不等同于 Windows GUI 或正式安装包完成验收。
-
-| 项目 | 状态 |
-|---|---|
-| Node.js 自动化测试 | 51 项通过（本地源码测试） |
-| Windows 透明悬浮、托盘、拖动、9 球动画与切换 | **待 Windows 真机验收** |
-| Codex / Cursor / WorkBuddy 真实事件联动 | **待用户本机端到端验证** |
-| v1.4.0 Windows Release / EXE | **尚未发布** |
-
-仓库工作流只允许**手动触发**，普通代码推送不会自动构建或发布。验收通过后，可在 [Actions](https://github.com/AshinTop/hachiorb-desktop/actions) 中运行 `Publish HachiOrb Windows Release`，使用与 `package.json` 一致的标签 `v1.4.0` 生成预发布版并人工检查。首次使用时如需配置 AI Hook，可参考 [INTEGRATIONS.md](INTEGRATIONS.md)。
+自动化测试覆盖状态优先级、安装器、表情、消息接口、去重及故障处理。Windows 本机验收使用独立配置及测试对端。第三方账号、实时 Hook 和其他电脑上的运行效果取决于安装环境。
 
 ## 版本更新记录
 
@@ -125,7 +125,7 @@ v1.4.0 本地源码快照已使用 **Node.js 22** 运行 `npm test`（51 项自�
 
 感谢 [Grok Ball Pro](https://github.com/AshinTop/grok-ball-pro) 项目——这是 HachiOrb 作者维护的 SVG 表情球项目，也是 [TyCoding/grok-ball](https://github.com/TyCoding/grok-ball) 的 fork。Grok Ball Pro 自身的许可见其 [MIT License](https://github.com/AshinTop/grok-ball-pro/blob/main/LICENSE)。
 
-HachiOrb v1.4.0 使用经固定提交和校验的 Grok Ball Pro SVG 动画运行时（9 款球体、42 种表情）；继承的上游实现保留 `tycoding` 的 MIT 许可证与版权信息，见 [`third_party/LICENSE.grok-ball`](third_party/LICENSE.grok-ball)。HachiOrb 是社区项目，不代表 xAI、OpenAI、Cursor 或 WorkBuddy 官方产品。
+HachiOrb v1.5.0 使用经固定提交和校验的 Grok Ball Pro SVG 动画运行时（9 款球体、42 种表情）；继承的上游实现保留 `tycoding` 的 MIT 许可证与版权信息，见 [`third_party/LICENSE.grok-ball`](third_party/LICENSE.grok-ball)。HachiOrb 是社区项目，不代表 xAI、OpenAI、Cursor 或 WorkBuddy 官方产品。
 
 ## 开源许可
 

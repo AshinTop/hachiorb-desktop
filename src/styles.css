@@ -17,3 +17,20 @@ body{display:flex;align-items:center;justify-content:center;font-family:Segoe UI
 @media(prefers-reduced-motion:reduce){#thinking-bulb:not([hidden]){animation:none}}
 #label{position:absolute;bottom:0;left:50%;transform:translateX(-50%);max-width:85%;padding:3px 10px;background:rgba(15,17,23,.87);color:#e2e7ef;border:0;border-radius:14px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-size:10px;pointer-events:none;opacity:.86;transition:opacity .2s}
 body:hover #label:not([hidden]){opacity:1}
+
+#letters{position:absolute;top:8%;left:4%;z-index:3;display:grid;place-items:center;color:#dbe8ff;background:#111933ed;border:1px solid #93caff55;border-radius:50%;width:clamp(32px,16vw,48px);aspect-ratio:1;cursor:pointer;box-shadow:0 3px 12px #07112933}
+#letters svg{width:85%}
+#letters:hover,#letters:focus-visible{background:#254678;color:white}
+#letters b{position:absolute;right:-5px;top:-4px;font:700 11px/17px system-ui;min-width:17px;padding:0 3px;border-radius:12px;background:#92f3cf;color:#141c34}
+#sparkles{position:absolute;inset:0;pointer-events:none;overflow:hidden}
+#sparkles i{position:absolute;color:#ffd670;left:13%;top:50%;font:700 11vw/1 "Segoe UI Symbol",sans-serif;text-shadow:0 2px 6px #793b86;animation:twinkle 1.8s ease both}
+#sparkles i:nth-child(2){left:77%;top:28%;animation-delay:.2s;color:#b1fbe6}
+#sparkles i:nth-child(3){left:25%;top:20%;animation-delay:.14s;font-size:8vw;color:#ffafc4}
+#sparkles i:nth-child(4){left:70%;top:72%;animation-delay:.29s;font-size:8vw}
+@keyframes twinkle{0%{opacity:0;transform:scale(.35) rotate(-24deg)}30%{opacity:1;transform:scale(1.1)}100%{opacity:0;transform:translateY(-16vw) rotate(14deg)}}
+#orb:focus-visible{outline:2px dashed #98cdfc;outline-offset:-12px;border-radius:50%}
+
+#sparkles[data-reaction=rain] i{color:#91ccff;animation-name:drizzle}
+#sparkles:is([data-reaction=love],[data-reaction=shy]) i{color:#ff739e}
+#sparkles[data-reaction=nap] i{font-family:monospace;color:#cab6ff}
+@keyframes drizzle{0%{opacity:0;transform:translateY(-15vw)}40%{opacity:1}100%{opacity:0;transform:translate(3vw,18vw) rotate(16deg)}}

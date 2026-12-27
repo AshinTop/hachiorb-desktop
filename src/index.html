@@ -8,7 +8,7 @@
   <link rel="stylesheet" href="styles.css" />
 </head>
 <body>
-  <div id="orb" role="button" tabindex="0" aria-label="AI 动态桌宠，单击旋转，拖动移动，右键设置">
+  <div id="orb" role="button" tabindex="0" aria-label="AI 动态桌宠，单击旋转，双击打开消息，拖动移动，右键设置">
     <div id="loading" aria-live="polite">LOADING</div>
   </div>
   <div id="thinking-bulb" aria-hidden="true">
@@ -18,6 +18,8 @@
       <path class="bulb-base" d="M20.5 36h7M21.5 40h5" />
     </svg>
   </div>
+  <button id="letters" aria-label="消息中心" title="打开消息中心 · 双击小球"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="3" y="5" width="18" height="14" rx="4"/><path d="m4 7 8 6 8-6"/></svg><b hidden></b></button>
+  <div id="sparkles" aria-hidden="true"></div>
   <div id="label" aria-live="polite" hidden></div>
   <script src="../vendor/grok-ball.js"></script>
   <script src="status-display.js"></script>

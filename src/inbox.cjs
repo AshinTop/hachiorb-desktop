@@ -1,0 +1,170 @@
+'use strict';
+const {randomUUID,randomBytes}=require('node:crypto');
+const {createTransport,checkEndpoint}=require('./transport.cjs');
+const {agentName,stateName}=require('./status-display.js');
+
+const CHANNELS=['hachi','grok-bot','model','bridge'];
+const newToken=()=>randomBytes(24).toString('hex');
+function initial(){
+ return {token:newToken(),config:{target:'',sync:false,notify:true,url:'',model:'',key:''},
+  messages:[],seen:[],cursor:[],channel:'hachi'};
+}
+function clean(value,max=4096){
+ if(typeof value!=='string'||!value.trim()||value.length>max)throw Error('请填写 1–'+max+' 个字符。');
+ return value.trim();
+}
+function createInbox({data=initial(),persist=()=>{},emit=()=>{},status,transport=createTransport()}){
+ const pending=new Set();
+ let syncing=false,error='',lastSync=0,backoff=0;
+ for(const m of data.messages)if(m.state==='sending'){m.state='failed';m.reason='上次退出时未确认，请先核对原会话。';}
+ const unread=()=>data.messages.filter(m=>m.unread).length;
+ function view(){
+  const {key,...config}=data.config;
+  return {messages:data.messages,config:{...config,hasKey:!!key},channel:data.channel,
+   unread:unread(),syncing,error,lastSync,busy:[...pending],status:status()};
+ }
+ function commit(event){
+  while(data.messages.length>300){
+   const i=data.messages.findIndex(m=>!['sending','queued'].includes(m.state));
+   if(i<0)break;
+   data.messages.splice(i,1);
+  }
+  persist(data);emit(event);
+ }
+ function add(channel,role,text,state,extra={}){
+  const record={id:randomUUID(),channel,role,text,at:Date.now(),unread:role==='in',state,...extra};
+  data.messages.push(record);
+  return record;
+ }
+ function push(input){
+  const id=clean(input?.id,128),text=clean(input?.text,16384);
+  if(data.seen.includes(id))return {duplicate:true};
+  data.seen=[...data.seen.slice(-511),id];
+  add('bridge','in',text,'received');
+  commit('incoming');return {accepted:true};
+ }
+ function receipt({id,ok}){
+  const row=data.messages.find(m=>m.channel==='bridge'&&m.role==='out'&&m.id===id);
+  if(!row||typeof ok!=='boolean')throw Error('Invalid receipt');
+  if(row.state==='queued'){
+   row.state=ok?'sent':'failed';
+   if(!ok)row.reason='接收端拒绝了这条消息。';
+   commit(ok?'sent':'failed');
+  }
+  return {id,state:row.state};
+ }
+ function configure(next){
+  if(syncing||pending.size)throw Error('请等待当前请求结束再修改连接。');
+  const target=String(next.target||'').trim();
+  if(target.length>128||/^[-]|[\x00-\x1f]/.test(target))throw Error('请检查 Bot 名称。');
+  if(next.sync&&!target)throw Error('同步前请填写 Grok Bot 名称。');
+  const url=next.url?checkEndpoint(next.url):'';
+  const model=String(next.model||'').trim().slice(0,150);
+  if(url&&!model)throw Error('请填写模型名称。');
+  const changeHost=url!==data.config.url;
+  const key=next.clearKey?'':String(next.key||'').trim()||(!changeHost?data.config.key:'');
+  if(key&&!url)throw Error('保存密钥前请填写服务地址。');
+  if(target!==data.config.target){
+   data.cursor=[];data.initialized=false;lastSync=0;
+   data.messages=data.messages.filter(m=>m.channel!=='grok-bot');
+  }
+  if(changeHost||model!==data.config.model||key!==data.config.key)
+   data.messages=data.messages.filter(m=>m.channel!=='model');
+  data.config={url,model,key,target,sync:!!next.sync,notify:!!next.notify};
+  error='';backoff=0;commit();
+ }
+ async function sync(manual=false){
+  const {target}=data.config;
+  if(!target||syncing||pending.has('grok-bot'))return;
+  if(!manual&&(!data.config.sync||Date.now()<backoff))return;
+  syncing=true;emit();
+  let event;
+  try{
+   const messages=await transport.thread(target);
+   const seen=new Set(data.cursor);
+   const first=!data.initialized;
+   for(const m of messages){
+    const id=String(m.id);
+    if(seen.has(id))continue;
+    seen.add(id);
+    if(['user','human','self','system','tool'].includes(m.role))continue;
+    // Unknown is a documented gbot reply role. Ignore a reflected outgoing message.
+    if(m.role==='unknown'&&data.messages.some(x=>x.channel==='grok-bot'&&x.role==='out'&&x.text===m.text))continue;
+    add('grok-bot','in',m.text.slice(0,16384),'received',{unread:!first,history:first});
+    if(!first)event='incoming';
+   }
+   data.initialized=true;data.cursor=[...seen].slice(-512);
+   lastSync=Date.now();error='';backoff=lastSync+15000;
+  }catch(e){error=e.message;backoff=Date.now()+60000;}
+  finally{syncing=false;commit(event);}
+  if(manual&&error)throw Error(error);
+ }
+ function local(text){
+  const s=status();
+  if(/状态|任务|进度|授权|status/i.test(text)){
+   const items=s.agents.filter(a=>!a.stale);
+   return items.length?'最近上报\n'+items.sort((a,b)=>Number(!!b.attention)-Number(!!a.attention))
+    .map(a=>agentName(a.agent)+' · '+stateName(a)).join('\n')+'\n授权操作请回到对应工具处理。':'暂无最近上报。接入 Hook 后，开始一项新任务即可查看进度。';
+  }
+  if(/未读|消息|unread/.test(text))return '其他会话有 '+unread()+' 条未读消息。切到对应会话即可查看。';
+  if(/时间|几点|time/i.test(text))return new Date().toLocaleString('zh-CN');
+  return '我是本地小助手，可以查「任务状态」「未读消息」和「时间」。要自由对话，请切换到 Grok Bot 或模型。';
+ }
+ async function send(channel,raw){
+  if(!CHANNELS.includes(channel))throw Error('未知会话');
+  const text=clean(raw);
+  const {target,url,model}=data.config;
+  if(pending.has(channel))throw Error('上一条消息仍在发送。');
+  if(channel==='grok-bot'&&!target)throw Error('先在连接设置中填写 Bot 名称。');
+  if(channel==='model'&&(!url||!model))throw Error('先在连接设置中配置模型。');
+  if(channel==='bridge'&&outbox().length>=30)throw Error('发件箱已满，请连接接收端或取消排队。');
+  if(channel==='grok-bot'&&syncing)throw Error('正在同步，请稍后发送。');
+  if(channel==='grok-bot'&&!lastSync){
+   await sync(true);
+   if(syncing||pending.has(channel)||!lastSync||target!==data.config.target)throw Error('请确认会话后重试。');
+  }
+  pending.add(channel);
+  const row=add(channel,'out',text,'sending');
+  let event='sent';
+  try{
+   commit('sending');
+   if(channel==='bridge')row.state='queued';
+   else if(channel==='grok-bot'){
+    await transport.send(target,text);
+    row.state='sent';
+   }else{
+    const context=data.messages.filter(m=>m.channel===channel&&m.state!=='failed').slice(-12)
+     .map(m=>({role:m.role==='out'?'user':'assistant',content:m.text}));
+    const reply=channel==='model'?await transport.chat({...data.config},context):local(text);
+    row.state='sent';
+    add(channel,'in',reply.slice(0,16384),'received');event='incoming';
+   }
+  }catch(e){row.state='failed';row.reason=e.message;event='failed';}
+  finally{pending.delete(channel);commit(event);}
+  return {id:row.id,state:row.state};
+ }
+ function outbox(){return data.messages.filter(m=>m.channel==='bridge'&&m.state==='queued').map(({id,text,at})=>({id,text,at}));}
+ function action(name,arg){
+  switch(name){
+   case 'select':
+    if(!CHANNELS.includes(arg))throw Error('未知会话');
+    data.channel=arg;break;
+   case 'read':
+    for(const m of data.messages)if(m.channel===arg)m.unread=false;
+    break;
+   case 'clear':
+    if(pending.has(arg)||(arg==='grok-bot'&&syncing))throw Error('当前会话仍在处理。');
+    data.messages=data.messages.filter(m=>m.channel!==arg||m.state==='queued');break;
+   case 'cancel':{
+    const m=data.messages.find(m=>m.id===arg&&m.state==='queued');
+    if(!m)throw Error('消息已不在队列。');
+    m.state='cancelled';break;
+   }
+   case 'rotate':data.token=newToken();break;
+   default:throw Error('未知操作');
+  }
+  commit();
+ }
+ return {view,send,configure,action,sync,token:()=>data.token,unread,push,receipt,outbox};
+}
+module.exports={createInbox,initial};

@@ -1,0 +1,39 @@
+<!doctype html>
+<html lang="zh-CN"><head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self' data:; base-uri 'none'; form-action 'none'">
+<title>HachiOrb · 消息中心</title><link rel="stylesheet" href="desk.css">
+</head><body>
+<header><img src="../assets/app.png" alt=""><strong>HachiOrb</strong><small id="version"></small>
+<nav aria-label="桌宠控制台"><button data-panel="chat">消息 <b id="total"></b></button><button data-panel="looks">表情</button><button data-panel="settings">连接</button></nav></header>
+<div id="warning" role="alert" hidden></div>
+<main id="chat">
+<aside><h3>会话</h3><div id="channels"></div><h3>最近上报</h3><div id="agents"></div></aside>
+<section class="thread">
+<div class="title"><div><h2 id="recipient"></h2><small id="connection"></small></div>
+<button id="refresh" hidden>同步</button><button id="delete" title="清空本机记录">清空</button></div>
+<div id="feed" role="log" aria-label="会话记录" tabindex="0"></div>
+<form id="send"><textarea rows="2" id="message" maxlength="4096" aria-label="输入消息" placeholder="输入消息…" required></textarea>
+<div class="sendbar"><small id="hint">Enter 发送 · Shift + Enter 换行</small><button class="primary" id="submit">发送 ↑</button></div></form>
+</section></main>
+<main id="looks" hidden>
+<div class="preview"><div id="mini"></div><div><h2 id="current"></h2><p>选择表情试演 8 秒。授权提醒优先。</p><div id="bodies"></div></div></div>
+<div id="combos"></div><div id="groups"></div>
+<fieldset><legend>桌面习惯</legend><label>小球尺寸 <select data-pref="size"><option>180</option><option>220</option><option>260</option><option>300</option><option>360</option><option>420</option></select> px</label>
+<label><input type="checkbox" data-pref="alwaysOnTop">始终置顶</label><label><input type="checkbox" data-pref="followCursor">目光跟随</label><label><input type="checkbox" data-pref="showStatus">显示状态</label><label><input type="checkbox" data-pref="locked">鼠标穿透（可从托盘恢复）</label></fieldset>
+</main>
+<main id="settings" hidden><form id="config" autocomplete="off">
+<fieldset><legend>Grok Bot</legend><p id="installed"></p><label>目标 Bot 名称或 ID<input id="target" type="text" maxlength="128" placeholder="与 Grok Bot 中的名称一致"></label>
+<label><input type="checkbox" id="sync">每 15 秒检查新消息</label>
+<p>启用后，第三方 gbot 会使用本机已登录的账号访问该会话。首次同步载入最近回复，此后接收新消息。也可在会话里手动同步。</p></fieldset>
+<fieldset><legend>模型对话</legend><p>使用支持 Chat Completions 的服务，仅发送这个会话最近 12 条消息。远程服务可能计费。</p>
+<label>完整接口地址<input type="url" id="url" placeholder="http://127.0.0.1:11434/v1/chat/completions"></label>
+<div class="pair"><label>模型名称<input type="text" id="model" placeholder="填写服务提供的模型 ID"></label>
+<label>API Key<input type="password" id="key" autocomplete="new-password" placeholder="本地服务可留空"></label></div>
+<label><input type="checkbox" id="clearKey">移除已存密钥</label></fieldset>
+<fieldset><legend>本机消息桥</legend><p id="endpoint"></p><p>仅把令牌交给信任的本机程序。重置后，旧令牌立即失效。</p>
+<button type="button" id="token">复制令牌</button> <button type="button" id="rotate">重置令牌</button> <button type="button" id="guide">接入指南 ↗</button></fieldset>
+<div class="save"><label><input type="checkbox" id="notify">桌面提醒（隐藏正文）</label><button class="primary">保存连接</button></div></form></main>
+<div role="status" id="toast" hidden></div>
+<script src="../vendor/grok-ball.js"></script><script src="status-display.js"></script><script src="desk.js"></script>
+</body></html>

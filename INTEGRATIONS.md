@@ -1,4 +1,48 @@
-# HachiOrb · Codex / Cursor / WorkBuddy / Grok Bot 集成（v1.3.0）
+# HachiOrb · 工具与消息接入
+
+## 消息中心 · v1.5
+
+双击小球或点击信封打开消息中心。小助手能在离线时查时间、任务状态和未读数。消息状态与授权相互独立，仍需在原工具中审批。Codex、Cursor 和 WorkBuddy 通过 Hook 上报状态，消息中心不会代替三个客户端操作会话。
+
+### Grok Bot 收发
+
+1. 先在 Windows 的 Grok Bot Desktop 登录。阅读 [gbot 社区版的安装与隐私说明](https://github.com/akari-sora/grok-bot-cli)。该工具由第三方维护，会使用本机账号会话，选择信任后再安装。HachiOrb 不附带 gbot，不会自动安装它。
+2. 使用该项目发布的 Windows npm 全局安装包，确认 `gbot --json thread "Bot 名称" --normalized --limit 50` 支持标准化消息。默认检测 `%APPDATA%\npm\node_modules\grok-bot-cli`。同名 npm 上游包的参数可能不同。多账号时先用 gbot 选好默认账号。切换远端账号前先在连接页清空目标并保存，避免混合不同账号的历史。
+3. 进入「连接」，填写唯一 Bot 名称或 ID，按需勾选自动同步，保存。在 Grok Bot 会话里按「同步」。首次读取最近 50 条中的 Bot 文本作为历史。之后每 15 秒检查最近 50 条，失败后等待约一分钟再试。长时间离线、密集消息超出窗口或附件请回原客户端查看。
+4. 输入正文后按 Enter 发送，Shift + Enter 换行。每条最多 4096 个字符。只将此条文本通过标准输入交给 gbot。已提交表示命令收到回执，后续回复由同步读取。若失败请在原会话核实后再编辑重发。未开启自动同步时，按「同步」收取后续回复。
+
+### 自选模型
+
+在连接页填写完整的 Chat Completions URL、模型名和可选的 API Key。仅允许 HTTPS 或本机回环 HTTP，禁止重定向。仅在点击发送时提交「模型对话」最近 12 条文本，远端服务可能计费。更换地址会移除旧密钥，重新输入后才会给新地址发送密钥。修改模型、密钥或地址会清除该会话的本机历史。
+
+### 本机消息桥
+
+连接页显示实际端口。复制令牌后在当前 PowerShell 进程内使用。以下示例需要 Node.js 22，假定当前目录为解压目录。
+
+```powershell
+$env:HACHI_PORT = '4173'
+$env:HACHI_TOKEN = Get-Clipboard
+$OutputEncoding = [System.Text.UTF8Encoding]::new($false)
+'这是一条本机消息' | node .\integrations\mailbox.cjs push
+# 在桌宠的「消息桥」中回复，然后读取并确认
+$batch = node .\integrations\mailbox.cjs pull | ConvertFrom-Json
+foreach ($item in $batch.messages) {
+  Write-Output $item.text
+  node .\integrations\mailbox.cjs ack $item.id ok
+}
+Remove-Item Env:HACHI_TOKEN
+```
+
+本机程序将令牌放入 `Authorization: Bearer <token>`，以 UTF-8 发送 JSON。接口拒绝浏览器 Origin。令牌可以在连接页重置，复制一分钟后应用会尝试清空未更改的剪贴板，系统剪贴板历史请自行管理。
+
+| 请求 | 数据与行为 |
+|---|---|
+| POST /api/inbox | `{"id":"唯一事件号","text":"正文"}`，最近 512 个 ID 去重。整个请求最多 16 KiB。 |
+| GET /api/outbox | 只返回消息桥中等待确认的 messages 数组，每项为 id、text、at。客户端应按 id 去重，处理完成再确认。 |
+| POST /api/receipt | `{"id":"发件号","ok":true}`。拒绝时传 false。取消排队无法撤回已被取走的指令。 |
+
+桌面提醒默认隐藏正文。最近 300 条记录、配置及令牌由 Electron safeStorage 在当前 Windows 用户下加密保存到应用目录 inbox.bin。不要把该文件分发给他人。清空会话只影响本机，保留队列及同步去重标识。解密异常时进入临时内存模式并保留原存档。
+
 
 本项目只监听 `127.0.0.1`，本地状态事件由 Hook/CLI 在**你自己的电脑上**发送。
 不上传聊天记录、API Key、完整 prompt、思维过程和输出内容。状态只有：`idle`、`thinking`、`working`、`done`、`error`、`sleep`，可选任务短标签。
@@ -110,7 +154,7 @@ HachiOrb 托盘 → 复制 AI 状态接口地址（默认 `http://127.0.0.1:4173
 - 本地协议和安装器：已写自动测试；**Windows 真机、真实 Codex/Cursor/Grok Bot 账户的事件触发仍需你本机验收**。
 - Cursor Hook 只在它支持的 Agent 事件下触发；不承诺读取普通编辑器光标、Tab 自动补全或云端 Bot 状态。
 - Codex 的 `notify` 只承诺 `agent-turn-complete`；实时状态使用生命周期 Hook。Hook 定义变更后需在 Codex 中重新审核/信任。
-- Grok Bot 只提供主动发状态/包装器；**完整被动自动监控尚未支持**。
+- Grok Bot 的任务状态需显式上报。消息中心可按需同步文本。
 - Hook 不包含密钥，不发公网数据。localhost 端口只绑定到环回网卡。项目不主动开启云控制、CDP 调试或运行会话外部指令。
 
 ## Windows 便携版：无需安装 Node.js 的新 Hook 安装器
@@ -140,7 +184,7 @@ Windows Release 便携版已经增加外置 BAT、PowerShell 和 Node.js 安装�
 
 本地 `POST /api/state` 兼容原有格式。新增可选 `attention`：只接受 `permission`、`input`，且必须配合 `state: "idle"`；工作区名称和提示词不用于选择优先级。系统按 Agent 维护最近一次事件（上限 16 个 Agent 标识），**不会因为其他工具的 `idle` / `done` 事件把正在工作中的 Agent 错误切成待机**。
 
-- 最高优先级是最近 10 分钟内的等待授权/等待回答。触发权限请求时仍由 WorkBuddy 客户端决定，HachiOrb 只显示提醒。
+- 最近 10 分钟内，等待授权优先于等待回答。触发权限请求时仍由 WorkBuddy 客户端决定，HachiOrb 只显示提醒。
 - 之后是手动表情预览（约 8 秒）、最近错误、思考/工作中的任务、本轮完成、待机/休息；高优先级选择过期后自动恢复到下一个有新事件的 Agent。
 - 当前标签只显示「**Agent 名称 · 状态**」，状态文字不会带 prompt / 工具输出；右键托盘可关闭标签，仍能查看各 Agent 最近状态。
 - `GET /api/state` 返回当前选中的状态及 `agents` 数组，含 `agent/state/attention/emotionId/reportedAt/stale`。`stale` 表示旧事件已过展示有效期，不代表进程断线。**同产品多会话暂时不能分别追踪**。

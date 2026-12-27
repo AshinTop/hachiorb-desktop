@@ -22,7 +22,7 @@ const noop = () => {};
 function validate(input) {
  if(!input || typeof input!=='object' || Array.isArray(input)) throw Error('JSON object required');
  if(!STATES.includes(input.state)) throw Error('state must be one of: '+STATES.join(', '));
- const emotionId = input.emotionId ?? DEFAULT_EMOTION[input.state];
+ const emotionId = input.emotionId ?? (input.attention==='permission'?'38':input.attention==='input'?'35':DEFAULT_EMOTION[input.state]);
  if(typeof emotionId!=='string'||!EMOTIONS.has(emotionId)) throw Error('Unsupported Grok Ball emotionId');
  if(input.progress != null && (!Number.isFinite(input.progress)||input.progress<0||input.progress>100)) throw Error('Invalid progress');
  if(input.attention != null && !['permission','input'].includes(input.attention))throw Error('Invalid attention');
@@ -60,7 +60,14 @@ function createBridge(onChange = noop,options={}) {
   try{path=new URL(req.url,'http://localhost').pathname;}catch{return respond(res,400,{error:'Bad URL'});}
   if(req.method==='GET' && path==='/api/health')return respond(res,200,{ok:true,app:'HachiOrb',version});
   if(req.method==='GET' && path==='/api/state')return respond(res,200,state);
-  if(req.method==='POST' && path==='/api/state'){
+  const mail=options.mail;
+  const privateRoute=mail&&['/api/inbox','/api/outbox','/api/receipt'].includes(path);
+  if(privateRoute){
+   if(req.headers.origin||req.headers.authorization!=='Bearer '+mail.token())
+    return respond(res,403,{error:'Forbidden'});
+   if(path==='/api/outbox'&&req.method==='GET')return respond(res,200,{messages:mail.outbox()});
+  }
+  if(req.method==='POST' && (path==='/api/state'||(privateRoute&&path!=='/api/outbox'))){
    // Blocks untrusted browser origins; CLI clients (no Origin) are allowed on loopback only.
    const origin=req.headers.origin;
    if(origin){
@@ -75,7 +82,11 @@ function createBridge(onChange = noop,options={}) {
    });
    req.on('end',()=>{
     if(oversize)return;
-    try{respond(res,200,commit(JSON.parse(Buffer.concat(chunks).toString('utf8'))));}
+    try{
+     const body=JSON.parse(Buffer.concat(chunks).toString('utf8'));
+     const result=path==='/api/inbox'?mail.push(body):path==='/api/receipt'?mail.receipt(body):commit(body);
+     respond(res,200,result);
+    }
     catch(e){respond(res,400,{error:e.message})}
    });
    return;

@@ -17,7 +17,7 @@ const ACTIVE_STATES = new Set(['working','thinking']);
 function rank(entry,at,ttl){
   const age=Math.max(0,at-entry.receivedAt);
   if(entry.value.agent==='manual')return age<ttl.manual?700:-1;
-  if(entry.value.attention && age<ttl.attention)return 800;
+  if(entry.value.attention && age<ttl.attention)return entry.value.attention==='permission'?900:800;
   if(entry.value.state==='error' && age<ttl.terminal)return 500;
   if(ACTIVE_STATES.has(entry.value.state) && age<ttl.busy)return 400;
   if(entry.value.state==='done' && age<ttl.terminal)return 300;
