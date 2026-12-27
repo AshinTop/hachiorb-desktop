@@ -65,7 +65,7 @@ function render(){
   if(a&&!a.stale)row.classList.add(a.attention?'attention':'active');
   return row;
  }));
- $('recipient').textContent=channel==='grok-bot'&&config.target?'Grok Bot · '+config.target:channels[channel][1];
+ $('recipient').textContent=channel==='grok-bot'&&config.target?(config.botName||config.target):channels[channel][1];
  let connection=channels[channel][2];
  const isGrok=channel==='grok-bot';
  if(isGrok&&config.target)connection=data.syncing?'正在同步…':data.error||((config.sync?'自动同步':'手动同步')+(data.lastSync?' · '+new Date(data.lastSync).toLocaleTimeString():' · 尚未同步'));
@@ -135,8 +135,32 @@ function appearance(){
   else input.checked=data.settings[input.dataset.pref];
  }
 }
+function populate(id,rows,value=''){
+ const el=$(id);
+ el.replaceChildren(new Option(id==='account'?'使用 gbot 默认账号':'也可在下方输入',''));
+ for(const row of rows)el.add(new Option(row.name||row.display+(row.active?' · 当前':''),row.id));
+ if(value&&![...el.options].some(o=>o.value===value))el.add(new Option('已绑定 · '+value.slice(-4),value));
+ el.value=value;
+}
+async function findLogin(accounts){
+ const id=accounts?'account':'bots', button=$(accounts?'listAccounts':'listBots');
+ const current=$('account').value;
+ if(!accounts&&!current)return toast('请先读取并选择账号。');
+ button.disabled=true;$('loginHint').textContent='正在从本机 Grok Bot 读取…';
+ try{
+  const rows=await request(accounts?'accounts':'bots',current);
+  if($('account').value!==current)return;
+  populate(id,rows,accounts?current:'');
+  $(id).disabled=false;
+  $('loginHint').textContent=accounts?'已读取 '+rows.length+' 个可用账号，选择后可查找个人 Bot。':'找到 '+rows.length+' 个个人 Bot，选择后使用唯一 ID 连接。';
+ }catch(err){$('loginHint').textContent=err.message;}
+ finally{button.disabled=false;}
+}
 function configForm(){
  const c=data.config;
+ populate('account',[],c.account);
+ populate('bots',c.botName?[{id:c.target,name:c.botName}]:[],c.botName?c.target:'');$('bots').disabled=true;
+ $('loginHint').textContent=c.account?'账号已固定，切换 Grok Bot 登录不会改变收件人。':'本机有多个账号时，请读取并选择一个。';
  for(const k of ['target','url','model'])$(k).value=c[k];
  for(const k of ['sync','notify'])$(k).checked=c[k];
  $('key').value='';$('key').placeholder=c.hasKey?'已加密保存，留空保留':'本地服务可留空';
@@ -168,13 +192,17 @@ async function start(){
   }catch(err){toast(err.message);}
   finally{inFlight=false;render();}
  };
+ $('listAccounts').onclick=()=>findLogin(true);
+ $('listBots').onclick=()=>findLogin(false);
+ $('account').onchange=()=>{populate('bots',[]);$('bots').disabled=true;$('target').value='';$('loginHint').textContent='请选择此账号的 Bot。';};
+ $('bots').onchange=()=>{$('target').value=$('bots').value;};
  $('config').onsubmit=async e=>{
   e.preventDefault();
   const arg={};
-  for(const k of ['url','model','key','target'])arg[k]=$(k).value.trim();
+  for(const k of ['url','model','key','target','account'])arg[k]=$(k).value.trim();
   for(const k of ['notify','sync','clearKey'])arg[k]=$(k).checked;
   const changes=[];
-  if(arg.target!==data.config.target)changes.push('grok-bot');
+  if(arg.target!==data.config.target||arg.account!==(data.config.account||''))changes.push('grok-bot');
   if(arg.url!==data.config.url||arg.model!==data.config.model||arg.key||arg.clearKey)changes.push('model');
   if(changes.some(k=>data.messages.some(m=>m.channel===k))&&!confirm('更换接收方会清除对应的本机会话，避免把历史记录发给其他人。继续？'))return;
   try{

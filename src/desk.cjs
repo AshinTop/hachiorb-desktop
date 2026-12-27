@@ -3,7 +3,7 @@ const {app,BrowserWindow,Notification,ipcMain,safeStorage,clipboard,screen,shell
 const path=require('node:path');
 const fs=require('node:fs');
 const {initial,createInbox}=require('./inbox.cjs');
-const {gbotBin}=require('./transport.cjs');
+const {gbotBin,createTransport}=require('./transport.cjs');
 const {BODIES}=require('./ball-catalog.cjs');
 const {EMOTIONS}=require('./bridge.cjs');
 
@@ -66,6 +66,8 @@ function createDesk({pet,status,settings,port,tray,changeBody,changeEmotion,grou
   if(!win||e.sender!==win.webContents||e.senderFrame!==win.webContents.mainFrame)throw Error('Forbidden');
   try{
    switch(op){
+    case 'accounts':return {value:await createTransport().accounts()};
+    case 'bots':return {value:await createTransport().bots(arg)};
     case 'view':return {value:snapshot()};
     case 'send':return {value:await mail.send(arg.channel,arg.text)};
     case 'configure':mail.configure(arg);break;

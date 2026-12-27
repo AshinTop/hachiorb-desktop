@@ -6,7 +6,7 @@ const {agentName,stateName}=require('./status-display.js');
 const CHANNELS=['hachi','grok-bot','model','bridge'];
 const newToken=()=>randomBytes(24).toString('hex');
 function initial(){
- return {token:newToken(),config:{target:'',sync:false,notify:true,url:'',model:'',key:''},
+ return {token:newToken(),config:{account:'',target:'',sync:false,notify:true,url:'',model:'',key:''},
   messages:[],seen:[],cursor:[],channel:'hachi'};
 }
 function clean(value,max=4096){
@@ -15,6 +15,7 @@ function clean(value,max=4096){
 }
 function createInbox({data=initial(),persist=()=>{},emit=()=>{},status,transport=createTransport()}){
  const pending=new Set();
+ let afterSync;
  let syncing=false,error='',lastSync=0,backoff=0;
  for(const m of data.messages)if(m.state==='sending'){m.state='failed';m.reason='上次退出时未确认，请先核对原会话。';}
  const unread=()=>data.messages.filter(m=>m.unread).length;
@@ -55,6 +56,8 @@ function createInbox({data=initial(),persist=()=>{},emit=()=>{},status,transport
  }
  function configure(next){
   if(syncing||pending.size)throw Error('请等待当前请求结束再修改连接。');
+  const account=String(next.account||'').trim();
+  if(account&&!/^[a-zA-Z0-9_-]{1,128}$/.test(account))throw Error('请重新选择账号。');
   const target=String(next.target||'').trim();
   if(target.length>128||/^[-]|[\x00-\x1f]/.test(target))throw Error('请检查 Bot 名称。');
   if(next.sync&&!target)throw Error('同步前请填写 Grok Bot 名称。');
@@ -64,23 +67,24 @@ function createInbox({data=initial(),persist=()=>{},emit=()=>{},status,transport
   const changeHost=url!==data.config.url;
   const key=next.clearKey?'':String(next.key||'').trim()||(!changeHost?data.config.key:'');
   if(key&&!url)throw Error('保存密钥前请填写服务地址。');
-  if(target!==data.config.target){
+  if(target!==data.config.target||account!==(data.config.account||'')){
    data.cursor=[];data.initialized=false;lastSync=0;
    data.messages=data.messages.filter(m=>m.channel!=='grok-bot');
   }
   if(changeHost||model!==data.config.model||key!==data.config.key)
    data.messages=data.messages.filter(m=>m.channel!=='model');
-  data.config={url,model,key,target,sync:!!next.sync,notify:!!next.notify};
+  const botName=target===data.config.target&&account===(data.config.account||'')?data.config.botName:'';
+  data.config={url,model,key,target,account,botName,sync:!!next.sync,notify:!!next.notify};
   error='';backoff=0;commit();
  }
  async function sync(manual=false){
   const {target}=data.config;
   if(!target||syncing||pending.has('grok-bot'))return;
   if(!manual&&(!data.config.sync||Date.now()<backoff))return;
-  syncing=true;emit();
+  syncing=true;let finish;afterSync=new Promise(resolve=>{finish=resolve;});emit();
   let event;
   try{
-   const messages=await transport.thread(target);
+   const messages=await transport.thread(target,data.config.account,name=>{data.config.botName=name.slice(0,128);});
    const seen=new Set(data.cursor);
    const first=!data.initialized;
    for(const m of messages){
@@ -96,7 +100,7 @@ function createInbox({data=initial(),persist=()=>{},emit=()=>{},status,transport
    data.initialized=true;data.cursor=[...seen].slice(-512);
    lastSync=Date.now();error='';backoff=lastSync+15000;
   }catch(e){error=e.message;backoff=Date.now()+60000;}
-  finally{syncing=false;commit(event);}
+  finally{syncing=false;finish();commit(event);}
   if(manual&&error)throw Error(error);
  }
  function local(text){
@@ -118,7 +122,12 @@ function createInbox({data=initial(),persist=()=>{},emit=()=>{},status,transport
   if(channel==='grok-bot'&&!target)throw Error('先在连接设置中填写 Bot 名称。');
   if(channel==='model'&&(!url||!model))throw Error('先在连接设置中配置模型。');
   if(channel==='bridge'&&outbox().length>=30)throw Error('发件箱已满，请连接接收端或取消排队。');
-  if(channel==='grok-bot'&&syncing)throw Error('正在同步，请稍后发送。');
+  if(channel==='grok-bot'&&syncing){
+   const previous=data.config;
+   await afterSync;
+   if(previous!==data.config||pending.has(channel)||syncing)throw Error('会话有变化，请确认后发送。');
+   if(error)throw Error(error);
+  }
   if(channel==='grok-bot'&&!lastSync){
    await sync(true);
    if(syncing||pending.has(channel)||!lastSync||target!==data.config.target)throw Error('请确认会话后重试。');
@@ -130,7 +139,8 @@ function createInbox({data=initial(),persist=()=>{},emit=()=>{},status,transport
    commit('sending');
    if(channel==='bridge')row.state='queued';
    else if(channel==='grok-bot'){
-    await transport.send(target,text);
+    await transport.send(target,text,data.config.account);
+    backoff=Date.now()+1500;
     row.state='sent';
    }else{
     const context=data.messages.filter(m=>m.channel===channel&&m.state!=='failed').slice(-12)

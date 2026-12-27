@@ -14,11 +14,12 @@ function gbotBin(){
  }catch{}
  return '';
 }
-function cli(args,body='',file=gbotBin()){
+function cli(args,body='',account='',file=gbotBin()){
  if(!file)return Promise.reject(Error('未找到 gbot。请按接入指南安装支持 --normalized 的版本。'));
  return new Promise((resolve,reject)=>{
   const env={...process.env,ELECTRON_RUN_AS_NODE:'1'};
   delete env.CODEX_THREAD_ID;
+  if(account)env.GBOT_ACCOUNT=account;
   const child=spawn(process.execPath,[file,...args],{shell:false,windowsHide:true,env,stdio:['pipe','pipe','ignore']});
   const chunks=[];
   let size=0,failed=false;
@@ -33,7 +34,15 @@ function cli(args,body='',file=gbotBin()){
   child.on('close',code=>{
    clearTimeout(timer);
    if(failed)return;
-   if(code!==0)return reject(Error('gbot 调用失败，请检查登录、Bot 名称和版本。'));
+   if(code!==0){
+    const info=Buffer.concat(chunks).toString('utf8');
+    const reason=/multiple saved gateway|--account/i.test(info)?'请在连接设置里选择 Grok Bot 账号。':
+     /unauthenticated|expired|logged out/i.test(info)?'请在 Grok Bot 中重新登录。':
+     /not found|no matching/i.test(info)?'没有找到这个 Bot，请检查名称和账号。':
+     /timeout|timed out|unavailable/i.test(info)?'Grok Bot 暂时无法连接，请检查网络。':
+     'gbot 调用失败，请检查登录、Bot 名称和版本。';
+    return reject(Error(reason));
+   }
    try{
     const data=JSON.parse(Buffer.concat(chunks).toString('utf8'));
     if(!data||data.ok===false||data.error||data.exitCode>0)throw Error();
@@ -70,12 +79,27 @@ async function chat(config,messages){
 function createTransport(run=cli){
  return {
   chat,
-  async thread(target){
-   const data=await run(['--json','thread',target,'--normalized','--limit','50']);
+  async accounts(){
+   const data=await run(['--json','accounts']);
+   if(!Array.isArray(data.accounts))throw Error('请更新 gbot 后再读取账号。');
+   return data.accounts.filter(a=>a.usable&&a.id&&a.label).map(a=>({
+    id:a.id,display:a.label.replace(/^(.{1,2}).*(@.*)$/, '$1…$2')+' · '+String(a.id).slice(-4),
+    active:!!a.appActive
+   }));
+  },
+  async bots(account){
+   if(!/^[a-zA-Z0-9_-]{1,128}$/.test(account))throw Error('请先选择一个账号。');
+   const list=await run(['--json','bots','list'],'',account);
+   if(!Array.isArray(list))throw Error('无法读取 Bot 列表。');
+   return list.filter(b=>b.kind==='bot'&&!b.hiddenFromSidebar&&b.name&&b.id).map(b=>({id:b.id,name:b.name}));
+  },
+  async thread(target,account,onName){
+   const data=await run(['--json','thread',target,'--normalized','--limit','50'],'',account);
    if(!Array.isArray(data.messages))throw Error('gbot 版本不兼容，需要支持 --normalized。');
+   if(typeof data.target?.name==='string')onName?.(data.target.name);
    return data.messages.filter(m=>m&&m.id!=null&&typeof m.text==='string'&&m.text.trim());
   },
-  async send(target,text){await run(['send',target,'--stdin','--json'],text);}
+  async send(target,text,account){return run(['send',target,'--stdin','--json'],text,account);}
  };
 }
 module.exports={gbotBin,checkEndpoint,createTransport,cli};

@@ -87,3 +87,27 @@ test('a permission request outranks new questions and animations',()=>{
  b.commit({state:'done',agent:'manual',emotionId:'22'});
  assert.equal(b.getState().agent,'codex');
 });
+
+test('pin account, ignore groups, clear on account change and wait for an ongoing sync',async()=>{
+ const calls=[];let release;
+ const tr=createTransport(async (args,body,account)=>{
+  calls.push([args[0],account]);
+  if(args.includes('accounts'))return {accounts:[{id:'a',label:'user@local.test',appActive:true,usable:true}]};
+  if(args.includes('bots'))return [{kind:'group',name:'Never',id:'2'},{kind:'bot',name:'Me',id:'1'}];
+  if(args.includes('thread')){await new Promise(r=>{release=r;});return {target:{name:'Me'},messages:[]};}
+  return {ok:true};
+ });
+ const m=createInbox({transport:tr,status});
+ assert.equal((await tr.accounts())[0].display.includes('user@'),false);
+ assert.deepEqual(await tr.bots('a'),[{id:'1',name:'Me'}]);
+ m.configure({target:'1',account:'a'});
+ const sync=m.sync(true);
+ const outgoing=m.send('grok-bot','hello');
+ assert.equal(calls.length,3);
+ release();await sync;await outgoing;
+ assert.equal(m.view().config.botName,'Me');
+ assert.deepEqual(calls.slice(2),[['--json','a'],['send','a']]);
+ m.configure({target:'1',account:'b'});
+ assert.equal(m.view().messages.length,0);assert.equal(m.view().lastSync,0);
+ assert.throws(()=>m.configure({account:'--account=invalid'}));
+});

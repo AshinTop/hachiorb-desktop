@@ -85,3 +85,9 @@ input{accent-color:var(--pop);vertical-align:middle}
  .preview{position:static}
  .pair{display:block}
 }
+
+#accountTools{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:end;gap:12px}
+#accountTools label{display:block;margin:0}
+#accountTools select{display:block;width:100%;margin-top:6px;border:1px solid var(--line)}
+#accountTools button{border:1px solid var(--line)}
+#loginHint{min-height:1.5em}

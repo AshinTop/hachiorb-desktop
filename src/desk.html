@@ -23,7 +23,9 @@
 <label><input type="checkbox" data-pref="alwaysOnTop">始终置顶</label><label><input type="checkbox" data-pref="followCursor">目光跟随</label><label><input type="checkbox" data-pref="showStatus">显示状态</label><label><input type="checkbox" data-pref="locked">鼠标穿透（可从托盘恢复）</label></fieldset>
 </main>
 <main id="settings" hidden><form id="config" autocomplete="off">
-<fieldset><legend>Grok Bot</legend><p id="installed"></p><label>目标 Bot 名称或 ID<input id="target" type="text" maxlength="128" placeholder="与 Grok Bot 中的名称一致"></label>
+<fieldset><legend>Grok Bot</legend><p id="installed"></p><div id="accountTools"><label>登录账号<select id="account"><option value="">使用 gbot 默认账号</option></select></label><button type="button" id="listAccounts">读取账号</button>
+<label>个人 Bot<select id="bots" disabled><option value="">也可在下方输入</option></select></label><button type="button" id="listBots">查找 Bot</button></div>
+<p id="loginHint" role="status"></p><label>目标 Bot 名称或 ID<input id="target" type="text" maxlength="128" placeholder="与 Grok Bot 中的名称一致"></label>
 <label><input type="checkbox" id="sync">每 15 秒检查新消息</label>
 <p>启用后，第三方 gbot 会使用本机已登录的账号访问该会话。首次同步载入最近回复，此后接收新消息。也可在会话里手动同步。</p></fieldset>
 <fieldset><legend>模型对话</legend><p>使用支持 Chat Completions 的服务，仅发送这个会话最近 12 条消息。远程服务可能计费。</p>
