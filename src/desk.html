@@ -13,21 +13,28 @@
 <div class="title"><div><h2 id="recipient"></h2><small id="connection"></small></div>
 <button id="refresh" hidden>同步</button><button id="delete" title="清空本机记录">清空</button></div>
 <div id="feed" role="log" aria-label="会话记录" tabindex="0"></div>
+<div id="readOnly" hidden>只读 · 回复和授权请回到原应用处理 <button id="manage">接收设置</button></div>
 <form id="send"><textarea rows="2" id="message" maxlength="4096" aria-label="输入消息" placeholder="输入消息…" required></textarea>
 <div class="sendbar"><small id="hint">Enter 发送 · Shift + Enter 换行</small><button class="primary" id="submit">发送 ↑</button></div></form>
 </section></main>
 <main id="looks" hidden>
 <div class="preview"><div id="mini"></div><div><h2 id="current"></h2><p>选择表情试演 8 秒。授权提醒优先。</p><div id="bodies"></div></div></div>
 <div id="combos"></div><div id="groups"></div>
-<fieldset><legend>桌面习惯</legend><label>小球尺寸 <select data-pref="size"><option>180</option><option>220</option><option>260</option><option>300</option><option>360</option><option>420</option></select> px</label>
+<fieldset><legend>桌面习惯</legend><label>小球尺寸 <select data-pref="size"></select> px</label>
+<label>白球 / 黑球朝向 <select data-pref="facing"></select></label><br>
 <label><input type="checkbox" data-pref="alwaysOnTop">始终置顶</label><label><input type="checkbox" data-pref="followCursor">目光跟随</label><label><input type="checkbox" data-pref="showStatus">显示状态</label><label><input type="checkbox" data-pref="locked">鼠标穿透（可从托盘恢复）</label></fieldset>
 </main>
 <main id="settings" hidden><form id="config" autocomplete="off">
-<fieldset><legend>Grok Bot</legend><p id="installed"></p><div id="accountTools"><label>登录账号<select id="account"><option value="">使用 gbot 默认账号</option></select></label><button type="button" id="listAccounts">读取账号</button>
+<fieldset><legend>Codex 与 Cursor</legend>
+<label><input id="capture" type="checkbox">自动接收任务进度和最终回复，仅在本机加密保存</label>
+<p>立即生效，只接收之后的新事件。Codex 读取本机新写入的任务事件，Cursor 需要安装回复 Hook。关闭后仅保留状态上报。历史记录可以在各自会话中清空。</p></fieldset>
+<fieldset><legend>Grok Bot</legend><label id="savedLabel" hidden>切回已保存的会话 <select id="savedBots"></select></label><p id="installed"></p><div id="accountTools"><label>登录账号<select id="account"><option value="">使用 gbot 默认账号</option></select></label><button type="button" id="listAccounts">读取账号</button>
 <label>个人 Bot<select id="bots" disabled><option value="">也可在下方输入</option></select></label><button type="button" id="listBots">查找 Bot</button></div>
 <p id="loginHint" role="status"></p><label>目标 Bot 名称或 ID<input id="target" type="text" maxlength="128" placeholder="与 Grok Bot 中的名称一致"></label>
-<label><input type="checkbox" id="sync">每 15 秒检查新消息</label>
-<p>启用后，第三方 gbot 会使用本机已登录的账号访问该会话。首次同步载入最近回复，此后接收新消息。也可在会话里手动同步。</p></fieldset>
+<label><input type="checkbox" id="sync">自动检查新消息</label>
+<label><input type="checkbox" id="allBots">列出并轮流同步该账号的全部个人 Bot</label>
+<p id="botNotice" role="status"></p>
+<p>启用后，第三方 gbot 会使用本机已登录的账号访问该会话。首次同步载入最近回复，此后接收新消息。也可在会话里手动同步。每个 Bot 单独保存。只同步所选账号，不读取群组。发送前请核对会话标题与 ID 尾号。</p></fieldset>
 <fieldset><legend>模型对话</legend><p>使用支持 Chat Completions 的服务，仅发送这个会话最近 12 条消息。远程服务可能计费。</p>
 <label>完整接口地址<input type="url" id="url" placeholder="http://127.0.0.1:11434/v1/chat/completions"></label>
 <div class="pair"><label>模型名称<input type="text" id="model" placeholder="填写服务提供的模型 ID"></label>
@@ -37,5 +44,5 @@
 <button type="button" id="token">复制令牌</button> <button type="button" id="rotate">重置令牌</button> <button type="button" id="guide">接入指南 ↗</button></fieldset>
 <div class="save"><label><input type="checkbox" id="notify">桌面提醒（隐藏正文）</label><button class="primary">保存连接</button></div></form></main>
 <div role="status" id="toast" hidden></div>
-<script src="../vendor/grok-ball.js"></script><script src="status-display.js"></script><script src="desk.js"></script>
+<script src="../vendor/grok-ball.js"></script><script src="face.js"></script><script src="status-display.js"></script><script src="desk.js"></script>
 </body></html>

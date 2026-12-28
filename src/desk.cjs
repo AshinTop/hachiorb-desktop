@@ -2,12 +2,14 @@
 const {app,BrowserWindow,Notification,ipcMain,safeStorage,clipboard,screen,shell}=require('electron');
 const path=require('node:path');
 const fs=require('node:fs');
-const {initial,createInbox}=require('./inbox.cjs');
+const {startReaders}=require('./agent-replies.cjs');
+const {initial}=require('./inbox.cjs');
+const {createBotPool}=require('./bot-pool.cjs');
 const {gbotBin,createTransport}=require('./transport.cjs');
 const {BODIES}=require('./ball-catalog.cjs');
 const {EMOTIONS}=require('./bridge.cjs');
 
-function createDesk({pet,status,settings,port,tray,changeBody,changeEmotion,groups,update}){
+function createDesk({record,pet,status,settings,port,tray,changeBody,changeEmotion,groups,update}){
  const file=path.join(app.getPath('userData'),'inbox.bin');
  let win=null,notifier,warning='',blocked=false;
  let data=initial();
@@ -26,7 +28,7 @@ function createDesk({pet,status,settings,port,tray,changeBody,changeEmotion,grou
   }catch{warning='本机保存失败，请检查磁盘和权限。当前更改可能丢失。';}
  }
  function snapshot(){
-  return {...mail.view(),settings:settings(),port:port(),version:app.getVersion(),warning,
+  return {...mail.view(),settings:settings(),port:port(),version:app.getVersion(),warning:warning||readerWarning,
    gbot:!!gbotBin(),bodies:BODIES,groups};
  }
  function publish(event){
@@ -41,8 +43,17 @@ function createDesk({pet,status,settings,port,tray,changeBody,changeEmotion,grou
   }
   tray();
  }
- const mail=createInbox({data,status,persist,emit:publish});
+ const mail=createBotPool({data,status,persist,emit:publish});
+ let readerWarning='',stopReaders;
+ function readers(){
+  stopReaders?.();stopReaders=null;readerWarning='';
+  if(blocked||!data.capture)return;
+  stopReaders=startReaders(app.getPath('userData'),record,agent=>{
+   readerWarning=agent+' 自动读取不可用，请检查本机配置。';publish();
+  });
+ }
  persist(data);
+ app.once('before-quit',()=>stopReaders?.());
  function open(){
   if(win&&!win.isDestroyed()){if(win.isMinimized())win.restore();win.show();win.focus();return;}
   const bounds=pet().getBounds(),area=screen.getDisplayMatching(bounds).workArea;
@@ -70,8 +81,12 @@ function createDesk({pet,status,settings,port,tray,changeBody,changeEmotion,grou
     case 'bots':return {value:await createTransport().bots(arg)};
     case 'view':return {value:snapshot()};
     case 'send':return {value:await mail.send(arg.channel,arg.text)};
-    case 'configure':mail.configure(arg);break;
-    case 'sync':await mail.sync(true);break;
+    case 'capture':
+     if(blocked)throw Error('本机加密存储不可用。');
+     mail.action('capture',arg);readers();publish();break;
+    case 'configure':mail.configure(arg);if(arg.allBots)void mail.discover();break;
+    case 'sync':await mail.sync(true,arg);break;
+    case 'discover':await mail.discover();break;
     case 'body':changeBody(arg);publish('style');break;
     case 'react':if(['hello','giggle','wow','curious','rain','love','nap','focus','cheer','magic','shy','wake'].includes(arg))publish(arg);break;
     case 'emotion':if(EMOTIONS.has(arg))changeEmotion(arg);break;
@@ -88,8 +103,8 @@ function createDesk({pet,status,settings,port,tray,changeBody,changeEmotion,grou
    return {value:true};
   }catch(err){return {error:err.message};}
  });
- const timer=setInterval(()=>mail.sync().catch(()=>{}),5000);
+ const timer=setInterval(()=>mail.sync().catch(()=>{}),3500);
  app.once('before-quit',()=>{clearInterval(timer);notifier?.close();});
- return {mail,open,publish};
+ return {mail,open,publish,readers};
 }
 module.exports={createDesk};

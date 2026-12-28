@@ -47,14 +47,21 @@ Remove-Item Env:HACHI_TOKEN
 本项目只监听 `127.0.0.1`，本地状态事件由 Hook/CLI 在**你自己的电脑上**发送。
 不上传聊天记录、API Key、完整 prompt、思维过程和输出内容。状态只有：`idle`、`thinking`、`working`、`done`、`error`、`sleep`，可选任务短标签。
 
+### v1.5.2 多会话与本机回复
+
+- 在「连接」读取账号并选定一个个人 Bot。勾选「列出并轮流同步该账号的全部个人 Bot」和「自动检查新消息」后保存。仅对该固定账号轮流查询，其他账号需手动选择。首次同步最近 50 条中的回复，不补计未读。每次发送仅交给当前会话的 Bot。切回原账号可恢复加密保存的本机历史。
+- 在「连接」选择自动接收任务和最终回复，默认关闭。启用后桌宠观察本机 CODEX_HOME 下 sessions 目录新增的任务和工具事件，在 task_complete 时取 last_agent_message。只接收开启后的新事件。关闭后停止读取，已有记录可在会话内清空。
+- Cursor 需更新安装 Hook。afterAgentResponse 和 stop 用当前用户的本机随机命名管道配对，成功结束才存最后一条文本。若 Cursor 未产生这些事件，只会显示已收到的状态。无需开放外部端口。
+- 两个任务会话共保留最近 160 项，单条回复最多 65,536 个字符。任务内容不进入模型上下文、消息桥、公共状态响应或通知正文。会话仅供查看，授权和回复在原应用完成。状态由事件触发，打开编辑器不会产生任务消息。
+
 ## 1. 一键配置 Codex + Cursor（Windows）
 
 先启动 HachiOrb，再双击仓库根目录的 `setup-agent-hooks-windows.bat`。
 它只修改当前 Windows 用户：
 
 - `%USERPROFILE%\.codex\config.toml`：若已有 `notify`，先备份并安全解析，再改为 **复合通知器**；原命令存入 `%LOCALAPPDATA%\HachiOrb\hooks\codex-original-notify.json`，触发时按顺序执行 **原通知 → HachiOrb**。已有复合通知器则不重复包装。
-- `%USERPROFILE%\.codex\hooks.json`（或 `%CODEX_HOME%\hooks.json`）：合并 Codex 生命周期 Hook，保留其他 Hook，并在修改前备份。提示词、工具参数和回复内容不会转发给 HachiOrb。
-- `%USERPROFILE%\.cursor\hooks.json`：保留原来的其他 Hook，去重添加五种观察事件；修改前创建独立备份。
+- `%USERPROFILE%\.codex\hooks.json`（或 `%CODEX_HOME%\hooks.json`）：合并 Codex 生命周期 Hook，保留其他 Hook，并在修改前备份。Codex 生命周期 Hook 只报告状态。
+- `%USERPROFILE%\.cursor\hooks.json`：保留原来的其他 Hook，去重添加六种观察事件；修改前创建独立备份。
 
 配置后重启/重开相关 Codex、Cursor Agent 会话，进行一次测试。不会自动向其他项目提交代码。关闭 HachiOrb 后 Hook 会快速跳过，不会向远程服务器发送状态。
 

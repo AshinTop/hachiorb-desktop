@@ -3,6 +3,8 @@ const $=id=>document.getElementById(id);
 const channels={
  hachi:['H','小助手','离线可用 · 本机指令','我能查看本机最近上报的任务、未读消息和当前时间。选择一句试试。'],
  'grok-bot':['G','Grok Bot','尚未连接','指定目标 Bot 后，可以收取新消息，也可以从这里回复。授权仍在原工具处理。'],
+ codex:['C','Codex','本机任务','等待 Codex 新任务。启用自动接收后，进度和最终回复会出现在这里。'],
+ cursor:['↗','Cursor','本机任务','等待 Cursor Agent 事件。安装或更新 Hook 后，在 Cursor 中开始一轮新任务。'],
  model:['✦','模型对话','尚未连接','连接本地模型或远程 API。模型对话和 Grok Bot 的消息分开保存。'],
  bridge:['↔','消息桥','本机程序收发','用本机接口向小球推送消息。你的回复会进入队列，接收程序确认后显示已送达。']
 };
@@ -33,13 +35,18 @@ function panel(next){
   b.setAttribute('aria-pressed',String(b.dataset.panel===next));
  }
  if(next==='looks')appearance();
- if(next==='chat'){$('message').focus();readVisible();}
+ if(next==='chat'){focusThread();readVisible();}
+}
+const reader=()=>['codex','cursor'].includes(channel);
+function focusThread(){$(reader()?'feed':'message').focus();}
+function botLabel(c){
+ return (c.account?'账号 …'+c.account.slice(-5):'默认账号')+' · Bot …'+c.target.slice(-6);
 }
 function select(next){
  if(channel===next)return;
  drafts.set(channel,$('message').value);
  channel=next;$('message').value=drafts.get(next)||'';
- run('select',next);render();$('message').focus();
+ run('select',next);render();focusThread();
 }
 function readVisible(){
  const feed=$('feed');
@@ -48,8 +55,38 @@ function readVisible(){
   reading=true;run('read',channel).finally(()=>{reading=false;});
  }
 }
+let botSignature='';
+function updateBotList(config){
+ const sig=JSON.stringify([config.account,config.target,config.botName,data.bots.map(b=>[b.channel,b.botName,b.target])]);
+ if(sig===botSignature)return;
+ botSignature=sig;
+ const main=document.querySelector('[data-channel="grok-bot"]');
+ main.children[1].textContent=config.botName||config.target||'Grok Bot';
+ main.title=config.target?botLabel(config):'Grok Bot';
+ for(const b of document.querySelectorAll('[data-channel^="bot-"]')){
+  if(b.tagName==='BUTTON')b.remove();
+ }
+ for(const key of Object.keys(channels))if(key.startsWith('bot-'))delete channels[key];
+ let previous=main;
+ for(const bot of data.bots){
+  const name=bot.botName||bot.target;
+  channels[bot.channel]=['G',name,'','等待同步当前 Bot 的回复。'];
+  const b=button('',()=>select(bot.channel));b.dataset.channel=bot.channel;b.title=botLabel(bot);
+  b.append(node('span','G','icon'),node('span',name),node('b'));
+  previous.after(b);previous=b;
+ }
+ const names=[main,...document.querySelectorAll('button[data-channel^="bot-"]')];
+ for(const b of names){
+  const target=b===main?config:data.bots.find(t=>t.channel===b.dataset.channel);
+  if(!target.target)continue;
+  const detail=node('small','Grok · …'+target.target.slice(-6));b.children[1].append(detail);
+ }
+ if(!channels[channel]){channel='grok-bot';$('message').value='';}
+}
 function render(){
  const {messages,config,status}=data;
+ updateBotList(config);
+ $('botNotice').textContent=data.botNotice||(config.allBots?(data.discovering?'正在查找个人 Bot…':'当前账号 · '+(1+data.bots.length)+' 个个人 Bot'):'');
  $('warning').textContent=data.warning;$('warning').hidden=!data.warning;
  $('total').textContent=data.unread||'';
  for(const b of $('channels').children){
@@ -60,24 +97,35 @@ function render(){
  ids.sort((a,b)=>Number(status.agent===b)-Number(status.agent===a));
  $('agents').replaceChildren(...ids.map(id=>{
   const a=status.agents.find(x=>x.agent===id);
-  const row=node('div',HachiStatus.agentName(id),'agent');
-  row.append(node('small',!a?'未上报':a.stale?'历史记录':HachiStatus.stateName(a)));
+  const supported=['codex','cursor','grok-bot'].includes(id);
+  const row=supported?button(HachiStatus.agentName(id),()=>select(id)):node('div',HachiStatus.agentName(id));
+  row.className='agent';
+  const grok=id==='grok-bot'&&config.target;
+  const recent=messages.findLast(m=>m.channel===id);
+  row.append(node('small',grok?(data.error?'同步异常':data.lastSync?'已同步':'待同步'):
+   !a?(recent?'有记录':'未上报'):a.stale?'上次 · '+HachiStatus.stateName(a):HachiStatus.stateName(a)));
+  if(a)row.title='最近上报 '+new Date(a.reportedAt).toLocaleString('zh-CN');
   if(a&&!a.stale)row.classList.add(a.attention?'attention':'active');
   return row;
  }));
  $('recipient').textContent=channel==='grok-bot'&&config.target?(config.botName||config.target):channels[channel][1];
  let connection=channels[channel][2];
- const isGrok=channel==='grok-bot';
- if(isGrok&&config.target)connection=data.syncing?'正在同步…':data.error||((config.sync?'自动同步':'手动同步')+(data.lastSync?' · '+new Date(data.lastSync).toLocaleTimeString():' · 尚未同步'));
+ const peer=data.bots.find(b=>b.channel===channel);
+ const isGrok=channel==='grok-bot'||!!peer;
+ const bot=peer||config,info=peer||data;
+ if(isGrok&&bot.target)connection=info.syncing?'正在同步…':info.error||((config.sync?'自动同步':'手动同步')+(info.lastSync?' · '+new Date(info.lastSync).toLocaleTimeString():' · 尚未同步'));
  if(channel==='model'&&config.model)connection=config.model+' · '+new URL(config.url).host;
+ if(isGrok&&bot.target)connection=botLabel(bot)+' · '+connection;
+ if(reader())connection=data.capture?'自动接收 · 仅本机加密保存':'仅状态上报 · 可在连接中开启回复';
+ $('readOnly').hidden=!reader();$('send').hidden=reader();
  $('connection').textContent=connection;
  $('refresh').hidden=!isGrok||!config.target;
- $('refresh').disabled=data.syncing||data.busy.includes('grok-bot');
+ $('refresh').disabled=info.syncing||data.busy.includes(channel);
  $('submit').disabled=data.busy.includes(channel)||inFlight;
  $('submit').textContent=$('submit').disabled?'发送中…':'发送 ↑';
  const rows=messages.filter(m=>m.channel===channel);
  $('delete').hidden=!rows.length;
- const key=JSON.stringify([channel,rows.map(m=>[m.id,m.state])]);
+ const key=JSON.stringify([channel,rows.map(m=>[m.id,m.state,m.at,m.label,m.reply])]);
  if(key!==signature){
   const feed=$('feed');
   const bottom=feed.scrollHeight-feed.clientHeight-feed.scrollTop<35||feed.dataset.channel!==channel;
@@ -98,7 +146,12 @@ function render(){
 }
 function bubble(m){
  const row=node('article',null,'bubble '+m.role+' '+m.state);
- const state={queued:'排队中',sent:m.channel==='grok-bot'?'已提交':'已送达',failed:'未确认',sending:'发送中',received:'收到',cancelled:'已取消'}[m.state];
+ if(m.taskState){
+  if(!m.reply)row.classList.add('progress');
+  row.append(node('div',m.text),node('small',[new Date(m.at).toLocaleString('zh-CN'),m.reply?'最终回复':'任务状态',m.session&&'会话 '+m.session].filter(Boolean).join(' · ')));
+  return row;
+ }
+ const state={queued:'排队中',sent:(m.channel==='grok-bot'||m.channel.startsWith('bot-'))?'已提交':'已送达',failed:'未确认',sending:'发送中',received:'收到',cancelled:'已取消'}[m.state];
  const time=new Date(m.at).toLocaleString('zh-CN',{month:'numeric',day:'numeric',hour:'2-digit',minute:'2-digit'});
  row.append(node('div',m.text),node('small',(m.history?'历史同步':time)+' · '+state+(m.reason?' · '+m.reason:'')));
  if(m.state==='failed')row.append(button('重新编辑',()=>{$('message').value=m.text;$('message').focus();}));
@@ -107,6 +160,9 @@ function bubble(m){
 }
 function appearance(){
  if(!mini){
+  for(const n of HachiFace.sizes)document.querySelector('[data-pref=size]').add(new Option(n,n));
+  for(const [k,v] of Object.entries(HachiFace.modes))document.querySelector('[data-pref=facing]').add(new Option(v,k));
+  HachiFace.tune(data.settings.body);
   mini=window.GrokBall.create($('mini'),{body:data.settings.body,emotion:data.status.emotionId});
   for(const b of data.bodies){
    const item=button(b.name,()=>run('body',b.id));item.dataset.body=b.id;$('bodies').append(item);
@@ -124,21 +180,22 @@ function appearance(){
   }
  }
  const {body}=data.settings,face=data.status.emotionId;
- if(lastBody!==body)mini.setBody(body);
- if(lastFace!==face)mini.setEmotion(face);
+ HachiFace.orient($('mini'),data.settings);
+ if(lastBody!==body){HachiFace.tune(body);mini.setBody(body);}
+ if(lastBody!==body||lastFace!==face)mini.setEmotion(face);
  lastBody=body;lastFace=face;
  $('current').textContent=data.bodies.find(b=>b.id===body).name+' · '+Object.values(data.groups).flat().find(a=>a[0]===face)?.[1];
  for(const b of document.querySelectorAll('[data-body]'))b.setAttribute('aria-pressed',String(b.dataset.body===body));
  for(const b of document.querySelectorAll('[data-face]'))b.setAttribute('aria-pressed',String(b.dataset.face===face));
  for(const input of document.querySelectorAll('[data-pref]')){
-  if(input.tagName==='SELECT')input.value=data.settings.size;
+  if(input.tagName==='SELECT')input.value=data.settings[input.dataset.pref];
   else input.checked=data.settings[input.dataset.pref];
  }
 }
 function populate(id,rows,value=''){
  const el=$(id);
  el.replaceChildren(new Option(id==='account'?'使用 gbot 默认账号':'也可在下方输入',''));
- for(const row of rows)el.add(new Option(row.name||row.display+(row.active?' · 当前':''),row.id));
+ for(const row of rows)el.add(new Option(row.name?row.name+' · …'+row.id.slice(-6):row.display+(row.active?' · 当前':''),row.id));
  if(value&&![...el.options].some(o=>o.value===value))el.add(new Option('已绑定 · '+value.slice(-4),value));
  el.value=value;
 }
@@ -158,11 +215,15 @@ async function findLogin(accounts){
 }
 function configForm(){
  const c=data.config;
+ $('capture').checked=data.capture;
+ $('savedLabel').hidden=!data.savedBots.length;
+ $('savedBots').replaceChildren(new Option('选择后点保存切换',''),...data.savedBots.map((bot,i)=>
+   new Option((bot.botName||bot.target)+' · '+botLabel(bot),String(i))));
  populate('account',[],c.account);
  populate('bots',c.botName?[{id:c.target,name:c.botName}]:[],c.botName?c.target:'');$('bots').disabled=true;
  $('loginHint').textContent=c.account?'账号已固定，切换 Grok Bot 登录不会改变收件人。':'本机有多个账号时，请读取并选择一个。';
  for(const k of ['target','url','model'])$(k).value=c[k];
- for(const k of ['sync','notify'])$(k).checked=c[k];
+ for(const k of ['sync','notify','allBots'])$(k).checked=c[k];
  $('key').value='';$('key').placeholder=c.hasKey?'已加密保存，留空保留':'本地服务可留空';
  $('clearKey').checked=false;
  $('endpoint').textContent='http://127.0.0.1:'+data.port+' · /api/inbox · /api/outbox · /api/receipt';
@@ -175,7 +236,7 @@ async function start(){
   b.append(node('span',symbol,'icon'),node('span',name),node('b'));$('channels').append(b);
  }
  for(const b of document.querySelectorAll('[data-panel]'))b.onclick=()=>panel(b.dataset.panel);
- for(const el of document.querySelectorAll('[data-pref]'))el.onchange=()=>run('preference',{key:el.dataset.pref,value:el.tagName==='SELECT'?Number(el.value):el.checked});
+ for(const el of document.querySelectorAll('[data-pref]'))el.onchange=()=>run('preference',{key:el.dataset.pref,value:el.dataset.pref==='size'?Number(el.value):el.tagName==='SELECT'?el.value:el.checked});
  $('message').onkeydown=e=>{
   if(e.key==='Enter'&&!e.isComposing&&!e.shiftKey){e.preventDefault();$('send').requestSubmit();}
  };
@@ -192,21 +253,38 @@ async function start(){
   }catch(err){toast(err.message);}
   finally{inFlight=false;render();}
  };
+ $('manage').onclick=()=>panel('settings');
+ $('capture').onchange=async()=>{
+  try{await request('capture',$('capture').checked);toast($('capture').checked?'将接收新任务和回复':'已停止接收回复');}
+  catch(e){$('capture').checked=data.capture;toast(e.message);}
+ };
+ $('savedBots').onchange=()=>{
+  if(!$('savedBots').value){configForm();return;}
+  const bot=data.savedBots[Number($('savedBots').value)];
+  populate('account',[],bot.account);populate('bots',[{id:bot.target,name:bot.botName||bot.target}],bot.target);
+  $('target').value=bot.target;$('bots').disabled=true;
+  $('loginHint').textContent='保存后切回 '+botLabel(bot);
+ };
  $('listAccounts').onclick=()=>findLogin(true);
  $('listBots').onclick=()=>findLogin(false);
- $('account').onchange=()=>{populate('bots',[]);$('bots').disabled=true;$('target').value='';$('loginHint').textContent='请选择此账号的 Bot。';};
+ $('account').onchange=()=>{$('allBots').checked=false;populate('bots',[]);$('bots').disabled=true;$('target').value='';$('loginHint').textContent='请选择此账号的 Bot。';};
  $('bots').onchange=()=>{$('target').value=$('bots').value;};
  $('config').onsubmit=async e=>{
   e.preventDefault();
   const arg={};
   for(const k of ['url','model','key','target','account'])arg[k]=$(k).value.trim();
-  for(const k of ['notify','sync','clearKey'])arg[k]=$(k).checked;
+  for(const k of ['notify','sync','allBots','clearKey'])arg[k]=$(k).checked;
   const changes=[];
   if(arg.target!==data.config.target||arg.account!==(data.config.account||''))changes.push('grok-bot');
   if(arg.url!==data.config.url||arg.model!==data.config.model||arg.key||arg.clearKey)changes.push('model');
-  if(changes.some(k=>data.messages.some(m=>m.channel===k))&&!confirm('更换接收方会清除对应的本机会话，避免把历史记录发给其他人。继续？'))return;
+  if(arg.allBots&&(!arg.account||!arg.target)){toast('先读取账号并选择一个个人 Bot。');return;}
+  if (changes.includes('model')&&data.messages.some(m=>m.channel==='model')&&!confirm('更换模型连接会清除模型对话。继续？'))return;
   try{
    await request('configure',arg);
+   if(changes.includes('grok-bot')){
+    for(const key of drafts.keys())if(key.startsWith('bot-'))drafts.delete(key);
+    if(channel.startsWith('bot-'))$('message').value='';
+   }
    for(const k of changes){drafts.delete(k);if(k===channel)$('message').value='';}
    data=await request('view');configForm();toast(data.warning||'已保存连接');
    if(changes.includes('grok-bot')&&arg.target)select('grok-bot');
@@ -215,7 +293,7 @@ async function start(){
   }catch(err){toast(err.message);}
  };
  $('delete').onclick=()=>{if(confirm('清空当前会话的本机记录？排队中的指令会保留，远程记录不受影响。'))run('clear',channel);};
- $('refresh').onclick=()=>run('sync').then(ok=>{if(ok)toast('同步完成');});
+ $('refresh').onclick=()=>run('sync',channel).then(ok=>{if(ok)toast('同步完成');});
  $('token').onclick=()=>run('copy-token').then(ok=>{if(ok)toast('令牌已复制，60 秒后清除');});
  $('rotate').onclick=()=>{if(confirm('旧令牌将立即失效，重置？'))run('rotate').then(ok=>{if(ok)toast('已重置，请重新复制令牌');});};
  $('guide').onclick=()=>run('guide');

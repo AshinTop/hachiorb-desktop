@@ -91,3 +91,26 @@ input{accent-color:var(--pop);vertical-align:middle}
 #accountTools select{display:block;width:100%;margin-top:6px;border:1px solid var(--line)}
 #accountTools button{border:1px solid var(--line)}
 #loginHint{min-height:1.5em}
+
+#mini[data-facing=left] > svg{transform:scaleX(-1)}
+
+#readOnly{display:flex;align-items:center;justify-content:space-between;gap:8px;margin:0 16px;padding:12px 0;border-top:1px solid var(--line);font-size:12px;color:var(--muted)}
+#readOnly button{color:var(--pop);white-space:nowrap}
+.agent{width:100%;background:transparent;border-radius:9px}
+.progress div{background:transparent;color:var(--pop);padding:2px 0;font-size:13px}
+.progress small{margin-left:0}
+#connection{display:block;overflow-wrap:anywhere}
+#savedLabel,#savedBots{max-width:100%}
+@media(min-width:631px){
+ #channels button{padding:8px 10px}
+ #channels{margin-bottom:16px}
+}
+@media(max-width:630px){.agent{width:auto}}
+
+#channels button[data-channel^=bot-] .icon{background:#070b17;color:#fff;flex-shrink:0}
+#channels button>span:nth-child(2){overflow:hidden;text-overflow:ellipsis;white-space:nowrap;min-width:0}
+#channels button small{display:block;font-size:10px;font-weight:400;letter-spacing:.3px}
+#channels b{flex-shrink:0}
+@media(max-width:630px){#channels button{flex:none}}
+
+#channels .icon{flex-shrink:0}

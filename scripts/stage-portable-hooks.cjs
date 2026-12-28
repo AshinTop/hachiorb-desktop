@@ -23,6 +23,7 @@ const files=[
  'integrations/agent-events.cjs',
  'integrations/local-status.cjs',
  'integrations/agent-status.ps1',
+ 'integrations/cursor-reply.ps1',
  'integrations/workbuddy-hook.cjs'
 ];
 const licenseFiles=[

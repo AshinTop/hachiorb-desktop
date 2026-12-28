@@ -15,6 +15,7 @@ if (-not (Test-Path -LiteralPath $handlerSource -PathType Leaf)) {
 }
 $hookFolder = Split-Path -Parent $handler
 if (-not (Test-Path -LiteralPath $hookFolder)) { New-Item -ItemType Directory -Path $hookFolder -Force | Out-Null }
+Copy-Item -LiteralPath (Join-Path $repo 'integrations\cursor-reply.ps1') -Destination (Join-Path (Split-Path $handler) 'cursor-reply.ps1') -Force
 Copy-Item -LiteralPath $handlerSource -Destination $handler -Force
 Write-Host "[OK] Hook handler staged: $handler"
 function Backup-IfExists([string]$file) {
@@ -178,7 +179,7 @@ function Install-Cursor {
     }
     if($data.hooks -isnot [pscustomobject]) { throw 'Existing Cursor hooks field is not an object; no changes made.' }
     $changed = $false
-    foreach($eventName in @('beforeSubmitPrompt','afterAgentThought','afterFileEdit','stop','sessionEnd')) {
+    foreach($eventName in @('beforeSubmitPrompt','afterAgentThought','afterFileEdit','afterAgentResponse','stop','sessionEnd')) {
         $command = 'powershell.exe -NoLogo -NoProfile -NonInteractive -ExecutionPolicy Bypass -File "' + $handler + '" -Event ' + $eventName
         $prop = $data.hooks.PSObject.Properties[$eventName]
         if($null -eq $prop) {

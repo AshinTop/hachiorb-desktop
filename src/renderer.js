@@ -5,7 +5,8 @@
  const thinkingBulb=document.getElementById('thinking-bulb');
  const load=document.getElementById('loading');
  if(!window.GrokBall){load.textContent='原版 Grok Ball 未安装';return;}
- let ball;
+ let ball,mirror=false,small=false;
+ HachiFace.tune('classic');
  try{ball=window.GrokBall.create(mount,{emotion:'02',body:'classic'});}catch(e){load.textContent='动画初始化失败';console.error(e);return;}
  load.remove();
  let current={state:'idle',emotionId:'02',task:'等待新任务',agent:'manual'};
@@ -51,7 +52,11 @@
   const next=settings?.body;
   if(typeof next!=='string'||next===selectedBody)return;
   if(typeof ball.setBody!=='function'){console.error('Grok Ball Pro setBody API unavailable');return;}
-  if(ball.setBody(next))selectedBody=next;
+  if(ball.setBody(next)){
+   selectedBody=next;
+   HachiFace.tune(next);
+   ball.setEmotion(current.emotionId);
+  }
  }
  function updateStatus(status){
   if(!status||typeof status.emotionId!=='string')return;
@@ -67,21 +72,28 @@
   if(status.agent==='manual'&&status.state==='idle'&&status.task==='等待新任务')label.textContent='HachiOrb · 待机';
   label.hidden=!showStatus;
   label.setAttribute('aria-label',label.textContent);
+  if(small)label.textContent=HachiStatus.stateName(status);
  }
  window.hachi.onState(updateStatus);
  window.hachi.onCursor(point=>{
   if(!gazeEnabled || dragging || !point || typeof point.nx!=='number')return;
-  ball.setGaze(point.nx,point.ny);
+  const gain=HachiFace.classic(selectedBody) ? .7 : 1;
+  ball.setGaze(point.nx*gain*(mirror?-1:1),point.ny*gain);
  });
- window.hachi.onSettings(settings=>{
+ window.addEventListener('resize',()=>updateStatus(current));
+ function applySettings(settings){
+  small=settings.size<=120;
+  mirror=HachiFace.orient(mount,settings);
+  updateStatus(current);
   applyBody(settings);
   gazeEnabled=!!settings.followCursor;
   locked=!!settings.locked;
   showStatus=settings.showStatus!==false;
   label.hidden=!showStatus;
   if(!gazeEnabled)ball.clearGaze();
- });
- window.hachi.ready().then(({state,settings})=>{applyBody(settings);showStatus=settings.showStatus!==false;updateStatus(state);gazeEnabled=settings.followCursor;locked=settings.locked;});
+ }
+ window.hachi.onSettings(applySettings);
+ window.hachi.ready().then(({state,settings})=>{applySettings(settings);updateStatus(state);});
  mount.addEventListener('pointerdown',e=>{
   if(e.button!==0 || locked)return;
   downX=e.screenX;downY=e.screenY;moved=false;dragging=true;lastMove=0;

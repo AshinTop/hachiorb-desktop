@@ -34,3 +34,16 @@ body:hover #label:not([hidden]){opacity:1}
 #sparkles:is([data-reaction=love],[data-reaction=shy]) i{color:#ff739e}
 #sparkles[data-reaction=nap] i{font-family:monospace;color:#cab6ff}
 @keyframes drizzle{0%{opacity:0;transform:translateY(-15vw)}40%{opacity:1}100%{opacity:0;transform:translate(3vw,18vw) rotate(16deg)}}
+
+#orb[data-facing=left] > svg{transform:scaleX(-1)}
+@media(max-width:161px){
+ #letters{width:clamp(24px,20vw,30px);padding:3px;top:6%;left:3%}
+ #letters b{font-size:9px;line-height:14px;min-width:14px;padding:0 3px;right:-6px;top:-4px}
+ #label{max-width:96%;line-height:14px;padding:1px 6px}
+ #orb{top:2%}
+}
+@media(max-width:121px){
+ #letters{left:2%;top:5%}
+ #letters b{right:-8px;top:-4px;line-height:13px}
+ #orb{width:86%;height:86%;left:7%;top:2%}
+}

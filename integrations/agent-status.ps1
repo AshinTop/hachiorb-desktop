@@ -1,10 +1,11 @@
 # Portable, Node-free HachiOrb hook handler for Windows PowerShell 5.1+.
 # Codex notify passes JSON as an argument; lifecycle hooks, Cursor, and WorkBuddy use stdin.
-# Never transmits prompts, assistant text, thinking text, files, or credentials.
+# Public status posts never include private text. Opt-in Cursor replies use a local named pipe only.
 param([string]$Event = '', [string]$Payload = '')
 $ErrorActionPreference = 'Stop'
     $reply = if($Event -eq 'beforeSubmitPrompt') { '{"continue":true}' } else { '{}' }
 try {
+    if($Event -eq 'afterAgentResponse'){ [Console]::InputEncoding = [Text.UTF8Encoding]::new($false) }
     $isCodexHook = $Event.StartsWith('codex:',[System.StringComparison]::OrdinalIgnoreCase)
     $json = if($Event -eq 'codex') {
         if($Payload) { $Payload } elseif($args.Count) { [string]$args[0] } else { '' }
@@ -58,6 +59,11 @@ try {
             default { break }
         }
     } else {
+        # Only the final response candidate and completion metadata use the private pipe.
+        # Never post message text to the public status endpoint.
+        if($Event -in @('afterAgentResponse','stop')) {
+            & (Join-Path $PSScriptRoot 'cursor-reply.ps1') -Event $Event -info $info
+        }
         switch($Event) {
             'beforeSubmitPrompt' { $state='thinking'; $task='Cursor thinking'; break }
             'afterAgentThought' { $state='working'; $task='Cursor working'; break }

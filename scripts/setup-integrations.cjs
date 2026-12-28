@@ -116,7 +116,7 @@ function setupCursor({home=os.homedir(),root=path.resolve(__dirname,'..'),stable
  if(typeof data.hooks!=='object'||Array.isArray(data.hooks))throw Error('Cursor hooks must be an object; unchanged');
  const handler=path.join(stableDir,'agent-status.ps1');
  let changed=false;
- for(const event of ['beforeSubmitPrompt','afterAgentThought','afterFileEdit','stop','sessionEnd']){
+ for(const event of ['beforeSubmitPrompt','afterAgentThought','afterFileEdit','afterAgentResponse','stop','sessionEnd']){
   let entries=data.hooks[event];
   if(entries!=null&&!Array.isArray(entries))throw Error('Cursor '+event+' hooks must be an array; unchanged');
   const command=`powershell.exe -NoLogo -NoProfile -NonInteractive -ExecutionPolicy Bypass -File "${handler}" -Event ${event}`;

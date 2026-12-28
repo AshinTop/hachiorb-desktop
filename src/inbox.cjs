@@ -3,6 +3,7 @@ const {randomUUID,randomBytes}=require('node:crypto');
 const {createTransport,checkEndpoint}=require('./transport.cjs');
 const {agentName,stateName}=require('./status-display.js');
 
+const READERS=['codex','cursor'];
 const CHANNELS=['hachi','grok-bot','model','bridge'];
 const newToken=()=>randomBytes(24).toString('hex');
 function initial(){
@@ -15,13 +16,48 @@ function clean(value,max=4096){
 }
 function createInbox({data=initial(),persist=()=>{},emit=()=>{},status,transport=createTransport()}){
  const pending=new Set();
+ data.activity??=[];
+ data.archives??=[];
+ const getKey=(account,target)=>JSON.stringify([account||'',target]);
+ function swap(account,target){
+  const c=data.config;
+  const index=data.archives.findIndex(a=>getKey(a.account,a.target)===getKey(account,target));
+  const restored=index<0?null:data.archives.splice(index,1)[0];
+  if(c.target){
+   data.archives.push({target:c.target,account:c.account||'',botName:c.botName||'',
+    cursor:data.cursor,initialized:!!data.initialized,messages:data.messages.filter(m=>m.channel==='grok-bot'),listed:!!c.allBots});
+  }
+  data.messages=data.messages.filter(m=>m.channel!=='grok-bot').concat(restored?.messages||[]);
+  data.cursor=restored?.cursor||[];data.initialized=!!restored?.initialized;lastSync=0;
+  return restored?.botName||'';
+ }
+ function activity(agent,{state,attention,session,reply,at=Date.now()}){
+  if(!READERS.includes(agent))return;
+  const text=data.capture&&typeof reply==='string'?reply.trim().slice(0,65536):'';
+  const items=data.activity;
+  const prev=items.findLast(m=>m.channel===agent&&(!session||!m.session||m.session===session));
+  const busy=['thinking','working'].includes(state);
+  const label=attention?'等待'+(attention==='permission'?'授权':'回答'):state==='idle'?'已停止或结束会话':stateName({state});
+  const recent=prev&&Math.abs(at-prev.at)<30000;
+  if(recent&&prev.taskState===state&&!text&&prev.label===label)return;
+  if(recent&&state==='done'&&prev.taskState==='done'&&prev.reply&&prev.text===text)return;
+  const merge=recent&&((busy&&['thinking','working'].includes(prev.taskState))||
+   (state==='done'&&prev.taskState==='done'&&!prev.reply&&text));
+  const row=merge?prev:{id:randomUUID(),channel:agent,role:'in',state:'received'};
+  if(!merge)items.push(row);
+  Object.assign(row,{at,session:session||row.session,taskState:state,reply:!!text,label,
+   text:text||label,unread:!!(text||attention||state==='done'||state==='error')});
+  if(items.length>160)items.splice(0,items.length-160);
+  commit();
+ }
  let afterSync;
  let syncing=false,error='',lastSync=0,backoff=0;
  for(const m of data.messages)if(m.state==='sending'){m.state='failed';m.reason='上次退出时未确认，请先核对原会话。';}
- const unread=()=>data.messages.filter(m=>m.unread).length;
+ const unread=()=>data.messages.filter(m=>m.unread).length+data.activity.filter(m=>m.unread).length;
  function view(){
   const {key,...config}=data.config;
-  return {messages:data.messages,config:{...config,hasKey:!!key},channel:data.channel,
+  return {messages:data.messages.concat(data.activity),capture:!!data.capture,
+   savedBots:data.archives.map(({account,target,botName})=>({account,target,botName})),config:{...config,hasKey:!!key},channel:data.channel,
    unread:unread(),syncing,error,lastSync,busy:[...pending],status:status()};
  }
  function commit(event){
@@ -67,14 +103,11 @@ function createInbox({data=initial(),persist=()=>{},emit=()=>{},status,transport
   const changeHost=url!==data.config.url;
   const key=next.clearKey?'':String(next.key||'').trim()||(!changeHost?data.config.key:'');
   if(key&&!url)throw Error('保存密钥前请填写服务地址。');
-  if(target!==data.config.target||account!==(data.config.account||'')){
-   data.cursor=[];data.initialized=false;lastSync=0;
-   data.messages=data.messages.filter(m=>m.channel!=='grok-bot');
-  }
+  const botName=target!==data.config.target||account!==(data.config.account||'')?swap(account,target):data.config.botName;
   if(changeHost||model!==data.config.model||key!==data.config.key)
    data.messages=data.messages.filter(m=>m.channel!=='model');
-  const botName=target===data.config.target&&account===(data.config.account||'')?data.config.botName:'';
-  data.config={url,model,key,target,account,botName,sync:!!next.sync,notify:!!next.notify};
+
+  data.config={url,model,key,target,account,botName,allBots:!!next.allBots,sync:!!next.sync,notify:!!next.notify};
   error='';backoff=0;commit();
  }
  async function sync(manual=false){
@@ -156,14 +189,17 @@ function createInbox({data=initial(),persist=()=>{},emit=()=>{},status,transport
  function outbox(){return data.messages.filter(m=>m.channel==='bridge'&&m.state==='queued').map(({id,text,at})=>({id,text,at}));}
  function action(name,arg){
   switch(name){
+   case 'capture':
+    data.capture=arg===true;break;
    case 'select':
-    if(!CHANNELS.includes(arg))throw Error('未知会话');
+    if(!CHANNELS.includes(arg)&&!READERS.includes(arg))throw Error('未知会话');
     data.channel=arg;break;
    case 'read':
-    for(const m of data.messages)if(m.channel===arg)m.unread=false;
+    for(const m of data.messages.concat(data.activity))if(m.channel===arg)m.unread=false;
     break;
    case 'clear':
     if(pending.has(arg)||(arg==='grok-bot'&&syncing))throw Error('当前会话仍在处理。');
+    data.activity=data.activity.filter(m=>m.channel!==arg);
     data.messages=data.messages.filter(m=>m.channel!==arg||m.state==='queued');break;
    case 'cancel':{
     const m=data.messages.find(m=>m.id===arg&&m.state==='queued');
@@ -175,6 +211,6 @@ function createInbox({data=initial(),persist=()=>{},emit=()=>{},status,transport
   }
   commit();
  }
- return {view,send,configure,action,sync,token:()=>data.token,unread,push,receipt,outbox};
+ return {view,send,configure,action,sync,activity,token:()=>data.token,unread,push,receipt,outbox};
 }
 module.exports={createInbox,initial};

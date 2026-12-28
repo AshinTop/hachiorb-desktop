@@ -1,6 +1,6 @@
 {
   "name": "hachiorb-desktop",
-  "version": "1.5.1",
+  "version": "1.5.2",
   "private": true,
   "description": "Grok Ball Pro nine-body floating desktop companion for Windows",
   "main": "src/main.cjs",

@@ -123,7 +123,7 @@ function atomicWrite(file,content) {
 }
 function stage(root, stableDir=BASE_DIR){
  fs.mkdirSync(stableDir,{recursive:true});
- for(const name of [ENTRY,'codex-hook.cjs','codex-notify.cjs','agent-events.cjs','local-status.cjs','agent-status.ps1','workbuddy-hook.cjs','codex-notify-dispatcher.ps1']){
+ for(const name of [ENTRY,'codex-hook.cjs','codex-notify.cjs','agent-events.cjs','local-status.cjs','cursor-reply.ps1','agent-status.ps1','workbuddy-hook.cjs','codex-notify-dispatcher.ps1']){
   const source=path.join(root,'integrations',name);
   if(!fs.existsSync(source))throw Error('Missing integration file: '+name);
   const target=path.join(stableDir,name);

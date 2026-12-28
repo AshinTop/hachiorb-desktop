@@ -11,7 +11,26 @@ const {BODIES,validBody,normalizeBody,bodyName}=require('./ball-catalog.cjs');
 const {clampPosition,dragPosition,fixedBounds}=require('./drag-geometry.cjs');
 const ROOT=path.resolve(__dirname,'..');
 const UPSTREAM=path.join(ROOT,'vendor/grok-ball.js');
-const SIZES=[180,220,260,300,360,420];
+const {sizes:SIZES,modes,direction}=require('./face.js');
+let autoDirection;
+function petSettings(){
+ const b=windowPet.getBounds();
+ autoDirection=direction('auto',b,screen.getDisplayMatching(b).workArea,autoDirection);
+ return {...settings,direction:settings.facing==='auto'?autoDirection:settings.facing};
+}
+function reorient(){
+ if(!windowPet||windowPet.isDestroyed()||settings.facing!=='auto')return;
+ const previous=autoDirection,view=petSettings();
+ if(previous===autoDirection)return;
+ lastCursor='';
+ windowPet.webContents.send('hachi:settings',view);
+ desk?.publish();
+}
+function setFacing(value){
+ if(!Object.hasOwn(modes,value))return;
+ settings.facing=value;
+ applySettings();
+}
 const LABELS={idle:'待机',thinking:'思考',working:'工作',done:'完成',error:'出错',sleep:'休息'};
 const EMO_GROUPS={
  'AI 工作状态':[['30','思考中'],['31','接收任务'],['32','处理中'],['33','任务完成'],['34','出错'],['35','等待输入'],['36','联网加载'],['37','复述回忆'],['38','受限'],['39','输出回复'],['40','检索资料'],['41','停止']],
@@ -19,7 +38,7 @@ const EMO_GROUPS={
  'Pro 专属表情':[['22','星光眼'],['23','俏皮眨眼'],['24','哇哦'],['25','心动'],['42','白眉笑'],['43','放空'],['44','认真脸'],['45','探头看看'],['46','委屈巴巴'],['47','笑出眼泪']],
  '待机与休眠':[['00','睡眠'],['01','唤醒'],['02','待机'],['03','好奇'],['04','发呆'],['05','加载苏醒'],['06','休眠'],['07','抖动唤醒']]
 };
-const DEFAULTS={size:260,body:'classic',x:null,y:null,alwaysOnTop:true,followCursor:true,showStatus:true,locked:false,autostart:false};
+const DEFAULTS={size:260,facing:'auto',body:'classic',x:null,y:null,alwaysOnTop:true,followCursor:true,showStatus:true,locked:false,autostart:false};
 let settings,windowPet=null,tray=null,api=null,bridge=null,dragSession=null,lastPointerIgnore=false;
 let lastCursor='';
 let cursorTimer=null,statusTimer=null,savePath='';
@@ -28,6 +47,7 @@ function loadSettings(){
  try{const data=JSON.parse(fs.readFileSync(savePath,'utf8'));return {...DEFAULTS,
   size:SIZES.includes(data.size)?data.size:260,
   body:normalizeBody(data.body),
+  facing:Object.hasOwn(modes,data.facing)?data.facing:'auto',
   x:Number.isInteger(data.x)?data.x:null,y:Number.isInteger(data.y)?data.y:null,
   alwaysOnTop:typeof data.alwaysOnTop==='boolean'?data.alwaysOnTop:true,
   followCursor:typeof data.followCursor==='boolean'?data.followCursor:true,
@@ -53,9 +73,10 @@ function applySettings(){
  if(windowPet&&!windowPet.isDestroyed()){
   windowPet.setAlwaysOnTop(settings.alwaysOnTop,'floating');
   windowPet.setIgnoreMouseEvents(settings.locked, settings.locked?{forward:true}:undefined);
-  windowPet.webContents.send('hachi:settings',settings);
+  lastCursor='';
+  windowPet.webContents.send('hachi:settings',petSettings());
  }
- refreshTray();saveSettings();
+ saveSettings();desk?.publish();
 }
 function changeEmotion(id){
  const state=EMOTION_STATE[id]||'idle';
@@ -95,6 +116,7 @@ function makeMenu(){
   {label:'切换球体（9 款 · Grok Ball Pro）',submenu:BODIES.map(b=>({label:b.name,type:'radio',checked:settings.body===b.id,click:()=>changeBody(b.id)}))},
   {label:'快速切换',submenu:Object.keys(LABELS).map(s=>({label:LABELS[s],click:()=>changeState(s)}))},
   {label:'42 种表情（经典 + Pro）',submenu:Object.entries(EMO_GROUPS).map(([label,entries])=>({label,submenu:entries.map(([id,name])=>({label:`${id}  ${name}`,click:()=>changeEmotion(id)}))}))},
+  {label:'经典白球 / 黑球朝向',submenu:Object.entries(modes).map(([key,label])=>({label,type:'radio',checked:settings.facing===key,click:()=>setFacing(key)}))},
   {label:'球体大小',submenu:SIZES.map(n=>({label:`${n} px`,type:'radio',checked:settings.size===n,click:()=>changeSize(n)}))},
   {label:'恢复右下角默认位置',click:()=>{const p=defaultPosition();windowPet.setPosition(p.x,p.y);settings.x=p.x;settings.y=p.y;saveSettings()}},
   {type:'separator'},
@@ -113,7 +135,7 @@ function makeMenu(){
 function refreshTray(){if(tray&&!tray.isDestroyed()){const status=bridge?.getState();tray.setContextMenu(makeMenu());tray.setToolTip(`HachiOrb · ${bodyName(settings.body)} · ${agentName(status?.agent)} · ${stateName(status)}`)}}
 function showContextMenu(){if(windowPet&&!windowPet.isDestroyed())makeMenu().popup({window:windowPet})}
 function setupIPC(){
- ipcMain.handle('hachi:ready',()=>({state:bridge.getState(),settings:{...settings},apiPort:api}));
+ ipcMain.handle('hachi:ready',()=>({state:bridge.getState(),settings:petSettings(),apiPort:api}));
  ipcMain.on('hachi:show-menu',showContextMenu);
  ipcMain.on('hachi:move-begin',()=>{
   if(!windowPet||settings.locked)return;
@@ -138,7 +160,7 @@ function setupIPC(){
   const expected=fixedBounds(b,settings.size,area);
   if(b.x!==expected.x || b.y!==expected.y || b.width!==expected.width || b.height!==expected.height)
     windowPet.setBounds(expected,false);
-  settings.x=expected.x;settings.y=expected.y;saveSettings();
+  settings.x=expected.x;settings.y=expected.y;lastCursor='';reorient();saveSettings();
  });
  ipcMain.on('hachi:click-through',(_e,v)=>{
   if(!windowPet||settings.locked)return;
@@ -152,9 +174,10 @@ async function setupApp(){
   dialog.showErrorBox('缺少 Grok Ball Pro 动画','请先运行 start-windows.bat。它会校验并下载 AshinTop/grok-ball-pro 固定版本引擎，之后可以离线使用。');
   app.quit();return;
  }
- desk=createDesk({pet:()=>windowPet,status:()=>bridge.getState(),port:()=>api,settings:()=>({...settings}),
+ desk=createDesk({record:(agent,event)=>bridge.commit({agent,state:event.state},event),pet:()=>windowPet,status:()=>bridge.getState(),port:()=>api,settings:petSettings,
   tray:refreshTray,changeBody,changeEmotion,groups:EMO_GROUPS,update:({key,value})=>{
    if(key==='size'&&SIZES.includes(value))changeSize(value);
+   else if(key==='facing')setFacing(value);
    else if(['showStatus','followCursor','alwaysOnTop','locked'].includes(key)&&typeof value==='boolean'){
     settings[key]=value;applySettings();
    }
@@ -185,10 +208,14 @@ async function setupApp(){
    if(dragSession){normalizeDragSize();return;}
    const b=windowPet.getBounds();settings.x=b.x;settings.y=b.y;saveSettings();
  });
- windowPet.on('move',normalizeDragSize);
+ windowPet.on('move',()=>{normalizeDragSize();reorient();});
+ screen.on('display-metrics-changed',reorient);
  windowPet.on('resize',normalizeDragSize);
- windowPet.once('ready-to-show',()=>{windowPet.showInactive();applySettings();desk.publish();});
+ windowPet.once('ready-to-show',()=>{// Windows may apply a minimum creation size or round a restored window at high DPI.
+   windowPet.setBounds({...start,width:settings.size,height:settings.size},false);
+   windowPet.showInactive();applySettings();});
  await windowPet.loadFile(path.join(__dirname,'index.html'));
+ desk.readers();
  tray=new Tray(nativeImage.createFromPath(path.join(ROOT,'assets/tray.png')));
  tray.on('click',()=>{if(windowPet.isVisible())windowPet.hide();else windowPet.showInactive()});
  tray.on('double-click',()=>desk.open());

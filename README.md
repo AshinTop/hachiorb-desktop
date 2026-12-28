@@ -45,7 +45,7 @@ HachiOrb v1.5.0 接入了 [AshinTop/grok-ball-pro](https://github.com/AshinTop/g
 | **桌面交互** | 鼠标移动时眼睛跟随；轻点旋转；托盘菜单提供 9 款球体、42 种表情、尺寸、置顶、鼠标穿透、隐藏和退出。 |
 | **AI Agent 状态监控** | 通过 Hook 接入 Codex、Cursor、WorkBuddy；支持 thinking、working、等待授权、完成和错误等状态事件。Grok Bot 可显式发送状态。 |
 | **多工具并行状态** | 不同 AI 工具分别保留最近状态；托盘可查看各工具的最近上报记录。 |
-| **本机优先和隐私** | 状态接口绑定 `127.0.0.1`；Hook 只发状态类型和固定短标签，不读取或上传提示词、聊天正文、代码、工具参数或密钥。 |
+| **本机优先和隐私** | 状态接口绑定 `127.0.0.1`；公开的状态接口不包含回复。可单独选择在本机加密保存 Codex 和 Cursor 最终回复。 |
 
 ### AI 状态联动的工作方式
 
@@ -78,6 +78,12 @@ HachiOrb v1.5.0 接入了 [AshinTop/grok-ball-pro](https://github.com/AshinTop/g
 没有 Node.js 时，PowerShell 后备安装方式可配置 Codex 和 Cursor；WorkBuddy Desktop Hook 需要 Node.js。为了一次配置三个工具，请先安装 Node.js 22+。WorkBuddy 必须完全退出（包括托盘进程）后再重启，才能加载插件。
 
 `test-agent-connection-windows.bat` 可以检查 HachiOrb 本机状态接口是否可连接。连接测试成功只说明本地接口可用，不代表 AI 工具 Hook 已触发。
+
+## 桌宠与任务消息
+
+「表情 → 桌面习惯」可在 96、120、140、160、180、220、260、300、360、420 px 中选择。经典白球和黑球支持自动朝向当前屏幕中央，或手动固定向左、向右。托盘也能切换。
+
+「连接」可以选择接收 Codex 和 Cursor 的任务进度与最终回复。首次使用请更新随包提供的 Hook。回复仅在本机 Windows 账号下加密保存。Grok Bot 可按当前账号列出全部个人 Bot，每个会话独立收发。
 
 ## 状态和隐私
 
