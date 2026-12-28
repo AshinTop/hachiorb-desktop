@@ -1,4 +1,4 @@
-# HachiOrb 1.5.3 · AI 助手与消息桥配置指南
+# HachiOrb 1.5.6 · AI 助手与消息桥配置指南
 
 先完整解压 Windows 便携包，打开 `HachiOrb.exe`。点小球右下角的信封，或双击小球打开消息中心。以下操作在同一个 Windows 用户下完成。
 
@@ -6,12 +6,12 @@
 | --- | --- | --- |
 | 看 Codex 的进度和最终答复 | [Codex](#codex) | 消息 → 任务动态 → Codex |
 | 看 Cursor Agent 的进度和最终答复 | [Cursor](#cursor) | 消息 → 任务动态 → Cursor |
-| 收到 WorkBuddy 等待授权或回答的提示 | [WorkBuddy](#workbuddy) | 灯泡、任务动态 |
+| 看 WorkBuddy 进度和完成状态 | [WorkBuddy](#workbuddy) | 灯泡、任务动态 |
 | 同步个人 Bot、接收主动提醒、分别回信 | [Grok Bot](#grok-bot) | 消息 → Grok Bot → 具体 Bot |
 | 给自己的程序或其他 Agent 接收件与回执 | [通用消息桥](#通用消息桥) | 消息 → 其他会话 → 消息桥 |
 | 直接和自选大模型聊天 | [模型对话](#模型对话) | 消息 → 其他会话 → 模型对话 |
 
-**只接 Codex、Cursor 或 Grok Bot 时，不用复制消息桥令牌。** 小球显示的状态、最终答复、可以回复的聊天分别通过不同方式接入。授权操作始终在原工具中完成。
+**只接 Codex、Cursor、WorkBuddy 或 Grok Bot 时，不用复制消息桥令牌。** 小球显示的状态、最终答复、可以回复的聊天分别通过不同方式接入。授权操作始终在原工具中完成。
 
 点组名可折叠，折叠后仍有未读数。Grok Bot 达到 5 个时出现搜索框，支持输入名称或 ID 片段。窄窗口一次展开一组。右键小球或在「表情 → 桌面习惯」调整尺寸与朝向。
 
@@ -51,11 +51,23 @@
 
 ## WorkBuddy
 
-1. 确认 Node.js 可用。使用总安装器或运行 `node .\scripts\setup-integrations.cjs --workbuddy`。
-2. 完全退出 WorkBuddy，包括托盘后台进程。重新打开工作区，启动新任务。
-3. 点击灯泡查看工作名单，或到消息中心「任务动态 → WorkBuddy」看进度和完成记录。需要授权或输入时回原应用处理。当前集成只显示状态和提醒，没有聊天正文或回信输入框。
+**只收任务状态。** WorkBuddy 的思考、执行工具、等待处理和完成事件可以显示在桌宠里。桌宠不会把 WorkBuddy 的提问、工具输出或最终回复写入消息中心。Codex 和 Cursor 的回复开关不影响这个约定。
 
-无上报时核对 `%USERPROFILE%\.workbuddy\settings.json` 中的 Hook、WorkBuddy 工作区和版本。Windows 上部分版本经 Git Bash 执行命令。授权提醒优先于普通工作、任务完成和手动预览，提醒的显示有效期为 10 分钟。
+1. 在解压目录打开 PowerShell，运行 `node .\scripts\setup-integrations.cjs --workbuddy`。使用总安装器且看到 WorkBuddy 成功提示时可以跳过。安装器会配置命令行版的 Hook，并登记桌面版的本地插件。
+2. 在 WorkBuddy 里保存工作，从托盘完整退出后重开。发起一轮新任务，例如「只读查看当前目录中的文件数量，完成后停止」。已经结束的旧任务不会补入。
+3. 运行时点灯泡看「进行中」。完成后可点灯泡看「最近完成」，或点信封，打开「任务动态 → WorkBuddy」核对上报时间。只问一句简单问题可能直接从「思考中」变为「完成」。只有执行工具时才会出现相应的工作状态。
+4. 状态记录不增加信封的未读数。需要授权或继续输入时请回 WorkBuddy 处理。
+
+### 桌面版重开后仍无上报
+
+先确认 HachiOrb 在运行，双击 `test-agent-connection-windows.bat` 验证本机状态接口。随后检查桌面版的 `%USERPROFILE%\.workbuddy-ai\settings.json`。若本地插件 `hachiorb-status@hachiorb-local` 仍已启用，先检查工作区的 Hook 权限。已有真实上报时无需再加一套回调。
+
+**桌面版 5.13.4 的用户级配置**适用于安装器已运行、重开后插件登记消失且仍无上报的情况。以下操作只接六种会话和任务事件。
+
+1. 保存工作并退出 WorkBuddy。备份桌面版的 `settings.json`。如果设置里已有 `disableAllHooks: true`，先在 WorkBuddy 内确认是否允许使用 Hook。
+2. 用文本编辑器打开安装器生成的 `%USERPROFILE%\.workbuddy\settings.json`。在顶层 `hooks` 中找到 `SessionStart`、`UserPromptSubmit`、`PreToolUse`、`PostToolUse`、`Stop` 和 `SessionEnd`。
+3. 将每个事件中仅含 HachiOrb 命令的回调组复制到桌面版文件顶层 `hooks` 的同名数组。命令包含 `HachiOrb/hooks/workbuddy-hook.cjs`，以 `workbuddy:事件名` 结尾。保留安装器生成的实际路径和引号。已有同一命令就跳过，保留其他配置和回调。不要整份覆盖或复制其他插件的命令。
+4. 保存有效 JSON，重新打开 WorkBuddy 发起新任务。看到「思考中」和「完成」即可确认状态通道已通。需要撤销时仅移除这六个新增回调组。
 
 ## Grok Bot
 
@@ -142,7 +154,7 @@ Remove-Item Env:HACHI_TOKEN
 ## 隐私、关闭与排查
 
 - 消息、配置和令牌保存在 `%APPDATA%\hachiorb-desktop\inbox.bin`，由 Electron safeStorage 使用当前 Windows 账号加密。请勿将存档分享给别人。通知默认隐藏正文。
-- Codex、Cursor 和 WorkBuddy 合计保留最近 160 项动态，单条回复最多 65,536 个字符。关闭接收开关后停止读取回复，状态回调仍可上报。会话中的「清空」只清除对应本机记录，不删除远程历史。
+- Codex、Cursor 和 WorkBuddy 合计保留最近 160 项动态，Codex 和 Cursor 的单条回复最多 65,536 个字符。关闭接收开关后停止读取回复，状态回调仍可上报。会话中的「清空」只清除对应本机记录，不删除远程历史。
 - 回调程序复制在 `%LOCALAPPDATA%\HachiOrb\hooks`，配置文件更改前会备份。遇到脚本策略或回调冲突时先检查错误和备份，不要为安装而降低整机安全策略。
 - 要暂停轮询，取消 Grok Bot 的「自动检查新消息」并保存。要解除其他工具的回调，先备份对应配置，只移除 HachiOrb 的项。若 Codex 使用了复合通知器，先恢复原来的通知命令。
 - `403` 通常要检查端口和令牌，`413` 需要缩短消息，`415` 需要使用 JSON 请求。桌宠只接受本机程序调用消息桥，网页直接跨域调用会被拒绝。
