@@ -111,7 +111,7 @@ function makeMenu(){
   {label:'始终置顶',type:'checkbox',checked:settings.alwaysOnTop,click:i=>{settings.alwaysOnTop=i.checked;applySettings()}},
   {label:'锁定球体（鼠标穿透）',type:'checkbox',checked:settings.locked,click:i=>{settings.locked=i.checked;applySettings()}},
   {label:'眼睛跟随全桌面鼠标',type:'checkbox',checked:settings.followCursor,click:i=>{settings.followCursor=i.checked;applySettings()}},
-  {label:'显示 Agent 名称与状态',type:'checkbox',checked:settings.showStatus,click:i=>{settings.showStatus=i.checked;applySettings()}},
+  {label:'显示任务灯泡',type:'checkbox',checked:settings.showStatus,click:i=>{settings.showStatus=i.checked;applySettings()}},
   {type:'separator'},
   {label:'切换球体（9 款 · Grok Ball Pro）',submenu:BODIES.map(b=>({label:b.name,type:'radio',checked:settings.body===b.id,click:()=>changeBody(b.id)}))},
   {label:'快速切换',submenu:Object.keys(LABELS).map(s=>({label:LABELS[s],click:()=>changeState(s)}))},
@@ -135,7 +135,7 @@ function makeMenu(){
 function refreshTray(){if(tray&&!tray.isDestroyed()){const status=bridge?.getState();tray.setContextMenu(makeMenu());tray.setToolTip(`HachiOrb · ${bodyName(settings.body)} · ${agentName(status?.agent)} · ${stateName(status)}`)}}
 function showContextMenu(){if(windowPet&&!windowPet.isDestroyed())makeMenu().popup({window:windowPet})}
 function setupIPC(){
- ipcMain.handle('hachi:ready',()=>({state:bridge.getState(),settings:petSettings(),apiPort:api}));
+ ipcMain.handle('hachi:ready',()=>({state:bridge.getState(),settings:petSettings(),unread:desk.mail.unread(),apiPort:api}));
  ipcMain.on('hachi:show-menu',showContextMenu);
  ipcMain.on('hachi:move-begin',()=>{
   if(!windowPet||settings.locked)return;

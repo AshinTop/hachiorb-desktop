@@ -1,11 +1,10 @@
 'use strict';
 (() => {
  const mount=document.getElementById('orb');
- const label=document.getElementById('label');
  const thinkingBulb=document.getElementById('thinking-bulb');
  const load=document.getElementById('loading');
  if(!window.GrokBall){load.textContent='原版 Grok Ball 未安装';return;}
- let ball,mirror=false,small=false;
+ let ball,mirror=false;
  HachiFace.tune('classic');
  try{ball=window.GrokBall.create(mount,{emotion:'02',body:'classic'});}catch(e){load.textContent='动画初始化失败';console.error(e);return;}
  load.remove();
@@ -37,12 +36,14 @@
    timer=setTimeout(()=>{ball.setEmotion(current.emotionId);fx.replaceChildren();},1450);
   },850);
  }
- window.hachi.onPulse(({event,count})=>{
+ function updateMail({event,count}){
   const badge=mail.querySelector('b');badge.hidden=!count;
   badge.textContent=count>99?'99+':String(count);
   mail.setAttribute('aria-label',count?'打开消息中心，'+count+' 条未读':'打开消息中心');
   if(event)react(event);
- });
+ }
+ window.hachi.onPulse(updateMail);
+ thinkingBulb.onclick=()=>window.hachi.openTasks();
  mail.onclick=()=>window.hachi.openInbox();
  setInterval(()=>{
   if(current.state==='idle'&&current.agent==='manual'&&current.emotionId==='02'&&!dragging&&!mail.matches(':hover'))
@@ -67,22 +68,14 @@
   }
   current=status;
   if(changed && status.agent!=='manual' && ['done','error'].includes(status.state))react(status.state);
-  const {activeAgents,describeAgent}=window.HachiStatus;
-  const active=activeAgents(status);
-  thinkingBulb.hidden=!showStatus||!(status.state==='thinking'||active.some(a=>a.state==='thinking'));
-  const idle=status.agent==='manual'&&status.state==='idle'&&status.task==='等待新任务';
-  const name=idle?'HachiOrb':window.HachiStatus.agentName(status.agent);
-  const state=window.HachiStatus.stateName(status);
-  const pct=status.state==='working'&&status.progress!=null?' '+Math.round(status.progress)+'%':'';
-  const more=active.filter(a=>a.agent!==status.agent).length;
-  const full=name+' · '+state+pct;
-  const caption=(small?state:full)+(more?' +'+more:'');
-  if(label.textContent!==caption)label.textContent=caption;
-  label.hidden=!showStatus;
-  label.classList.toggle('working',status.state==='working');
-  const detail=active.length?active.map(describeAgent).join('\n'):full;
-  if(label.title!==detail)label.title=detail;
-  label.setAttribute('aria-label',detail);
+  const busy=HachiStatus.running(status);
+  const count=busy.length;
+  thinkingBulb.hidden=!showStatus;
+  thinkingBulb.classList.toggle('lit',count>0);
+  const badge=thinkingBulb.querySelector('b');
+  badge.hidden=!count;badge.textContent=String(count);
+  const tip=count?count+' 个 Agent 进行中 · '+busy.map(a=>HachiStatus.agentName(a.agent)).join('、'):'任务动态 · 查看最近完成';
+  thinkingBulb.title=tip;thinkingBulb.setAttribute('aria-label',tip);
  }
  window.hachi.onState(updateStatus);
  window.hachi.onCursor(point=>{
@@ -92,7 +85,6 @@
  });
  window.addEventListener('resize',()=>updateStatus(current));
  function applySettings(settings){
-  small=settings.size<=120;
   mirror=HachiFace.orient(mount,settings);
   applyBody(settings);
   gazeEnabled=!!settings.followCursor;
@@ -102,7 +94,7 @@
   if(!gazeEnabled)ball.clearGaze();
  }
  window.hachi.onSettings(applySettings);
- window.hachi.ready().then(({state,settings})=>{applySettings(settings);updateStatus(state);});
+ window.hachi.ready().then(({state,settings,unread=0})=>{updateMail({count:unread});applySettings(settings);updateStatus(state);});
  mount.addEventListener('pointerdown',e=>{
   if(e.button!==0 || locked)return;
   downX=e.screenX;downY=e.screenY;moved=false;dragging=true;lastMove=0;

@@ -4,6 +4,7 @@ const channels={
  hachi:['H','小助手','离线可用 · 本机指令','我能查看本机最近上报的任务、未读消息和当前时间。选择一句试试。'],
  'grok-bot':['G','Grok Bot','尚未连接','指定目标 Bot 后，可以收取新消息，也可以从这里回复。授权仍在原工具处理。'],
  codex:['C','Codex','本机任务','等待 Codex 新任务。启用自动接收后，进度和最终回复会出现在这里。'],
+ workbuddy:['W','WorkBuddy','仅任务状态','等待 WorkBuddy 新任务。这里只记录工作进度、完成和待处理状态，不接收回复正文。'],
  cursor:['↗','Cursor','本机任务','在本机 Cursor 的 Agent 对话中提交新任务。仅打开编辑器或使用 Tab 补全不会触发任务上报。'],
  model:['✦','模型对话','尚未连接','连接本地模型或远程 API。模型对话和 Grok Bot 的消息分开保存。'],
  bridge:['↔','消息桥','本机程序收发','用本机接口向小球推送消息。你的回复会进入队列，接收程序确认后显示已送达。']
@@ -37,7 +38,7 @@ function panel(next){
  if(next==='looks')appearance();
  if(next==='chat'){focusThread();readVisible();}
 }
-const reader=()=>['codex','cursor'].includes(channel);
+const reader=()=>['codex','cursor','workbuddy'].includes(channel);
 function focusThread(){$(reader()?'feed':'message').focus();}
 function botLabel(c){
  return (c.account?'账号 …'+c.account.slice(-5):'默认账号')+' · Bot …'+c.target.slice(-6);
@@ -163,7 +164,7 @@ function render(){
  ids.sort((a,b)=>Number(status.agent===b)-Number(status.agent===a));
  $('agents').replaceChildren(...ids.map(id=>{
   const a=status.agents.find(x=>x.agent===id);
-  const supported=['codex','cursor','grok-bot'].includes(id);
+  const supported=['codex','cursor','workbuddy','grok-bot'].includes(id);
   const row=supported?button(HachiStatus.agentName(id),()=>select(id)):node('div',HachiStatus.agentName(id));
   row.className='agent';
   const live=a&&!a.stale;
@@ -184,6 +185,7 @@ function render(){
  if(channel==='model'&&config.model)connection=config.model+' · '+new URL(config.url).host;
  if(isGrok&&bot.target)connection=botLabel(bot)+' · '+connection;
  if(reader())connection=data.capture?'自动接收 · 仅本机加密保存':'仅状态上报 · 可在连接中开启回复';
+ if(channel==='workbuddy')connection='仅接收任务状态 · 不读取回复正文';
  if(channel==='cursor')connection=cursor.line+(data.capture?' · 接收回复':' · 仅状态');
  $('readOnly').hidden=!reader();$('send').hidden=reader();
  $('connection').textContent=connection;
@@ -332,7 +334,7 @@ async function start(){
  data=await request('view');channel=data.channel;$('version').textContent='v'+data.version;
  for(const [key,[symbol,name]] of Object.entries(channels)){
   const b=button('',()=>select(key));b.dataset.channel=key;
-  b.append(node('span',symbol,'icon'),node('span',name),node('b'));const id=key==='grok-bot'?'groks':['codex','cursor'].includes(key)?'tasks':'tools';
+  b.append(node('span',symbol,'icon'),node('span',name),node('b'));const id=key==='grok-bot'?'groks':['codex','cursor','workbuddy'].includes(key)?'tasks':'tools';
   $(id).querySelector('.items').append(b);
  }
  for(const b of document.querySelectorAll('[data-panel]'))b.onclick=()=>panel(b.dataset.panel);

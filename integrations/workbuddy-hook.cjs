@@ -21,9 +21,16 @@ async function main(kind=process.argv[2]){
  if(typeof kind==='string'&&kind.startsWith('workbuddy:'))kind=kind.slice('workbuddy:'.length);
  if(!VALID.has(kind))return;
  try{
-  const raw=await readStdin();
-  const data=raw.trim()?JSON.parse(raw):{};
-  const state=workbuddyEvent(kind,data);
+  // The event name is enough for all lifecycle states, including Stop.
+  // Discard task payloads without decoding them or reading transcripts.
+  let notification_type;
+  if(kind==='Notification'){
+   const raw=await readStdin();
+   notification_type=raw.trim()?JSON.parse(raw)?.notification_type:undefined;
+  }else{
+   for await(const _chunk of process.stdin){ /* discard */ }
+  }
+  const state=workbuddyEvent(kind,{notification_type});
   if(state)await send(state);
  }catch{
   // A status indicator must not interrupt WorkBuddy's task.

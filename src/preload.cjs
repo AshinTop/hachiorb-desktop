@@ -1,6 +1,7 @@
 'use strict';
 const {contextBridge,ipcRenderer} = require('electron');
 contextBridge.exposeInMainWorld('hachi',Object.freeze({
+  openTasks:()=>ipcRenderer.send('hachi:tasks'),
   openInbox:()=>ipcRenderer.send('hachi:open'),
   onPulse:callback=>ipcRenderer.on('hachi:pulse',(_e,v)=>callback(v)),
   ready:()=>ipcRenderer.invoke('hachi:ready'),

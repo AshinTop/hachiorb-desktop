@@ -37,7 +37,9 @@ function createDesk({record,pet,status,settings,port,tray,changeBody,changeEmoti
   return {...mail.view(),cursorSetup:cursorState,settings:settings(),port:port(),version:app.getVersion(),warning:warning||readerWarning,
    gbot:!!gbotBin(),bodies:BODIES,groups};
  }
+ const updateTasks=require('./tasks.cjs').taskPanel(pet,status,()=>data.activity);
  function publish(event){
+  updateTasks();
   const orb=pet();
   if(orb&&!orb.isDestroyed())orb.webContents.send('hachi:pulse',{event,count:mail.unread()});
   if(win&&!win.isDestroyed())win.webContents.send('desk:update',snapshot());

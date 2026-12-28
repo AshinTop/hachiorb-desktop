@@ -4,24 +4,35 @@ const assert=require('node:assert/strict');
 const fs=require('node:fs');
 const path=require('node:path');
 const read=name=>fs.readFileSync(path.join(__dirname,'..',name),'utf8');
-test('renderer includes common display formatter before pet controller',()=>{
- const html=read('src/index.html');
- assert.ok(html.indexOf('src="status-display.js"')>=0);
- assert.ok(html.indexOf('src="status-display.js"')<html.indexOf('src="renderer.js"'));
- const controller=read('src/renderer.js');
- assert.match(controller,/HachiStatus\.agentName\(status\.agent\)/);
- assert.match(controller,/HachiStatus\.stateName\(status\)/);
- assert.match(controller,/label\.textContent/);
- assert.match(controller,/label\.hidden=!showStatus/);
+test('only the original bulb and mail remain and have separate click targets',()=>{
+ const html=read('src/index.html'),renderer=read('src/renderer.js');
+ assert.ok(html.includes('<button id="thinking-bulb"')&&html.includes('<button id="letters"'));
+ assert.doesNotMatch(html,/id="(?:icon-working|signals|team|label)"/);
+ assert.match(renderer,/thinkingBulb\.onclick=.*openTasks/);
+ assert.match(renderer,/mail\.onclick=.*openInbox/);
+ assert.match(renderer,/HachiStatus\.running/);
+ assert.match(read('src/main.cjs'),/显示任务灯泡/);
 });
-test('small persistent status label has no decorative frame and can be hidden',()=>{
- const css=read('src/styles.css');
- assert.match(css,/#label\{[^\n]*border:0;/);
- assert.match(css,/#label\{[^\n]*opacity:\.86/);
- const main=read('src/main.cjs');
- assert.match(main,/显示 Agent 名称与状态/);
- assert.match(main,/四个 Agent 最近状态/);
- assert.match(main,/statusTimer=setInterval\(\(\)=>bridge\?\.refresh\(\),2000\)/);
+test('running count excludes prompts, manual previews, stale and done tasks and the board strips private text',()=>{
+ const {running,taskGroups}=require('../src/status-display.js');
+ const state={agents:[{agent:'codex',state:'working',task:'private',progress:42},{agent:'cursor',state:'thinking'},
+  {agent:'manual',state:'working'},{agent:'other',state:'working',stale:true},
+  {agent:'workbuddy',state:'idle',attention:'permission'},{agent:'bot',state:'done'}]};
+ assert.equal(running(state).length,2);
+ const groups=taskGroups(state,[{channel:'cursor',taskState:'done',text:'private',at:5}],new Map([['cursor',4]]));
+ assert.deepEqual(groups.busy,[{name:'Codex',detail:'工作中 42%'},{name:'Cursor',detail:'思考中'}]);
+ assert.equal(groups.waiting.length,1);assert.deepEqual(groups.recent,[{name:'Cursor',at:5}]);
+ assert.equal(JSON.stringify(groups).includes('private'),false);
+});
+test('progress or completion without a reply never increases unread mail',()=>{
+ const {createInbox,initial}=require('../src/inbox.cjs');
+ const data=initial();data.capture=true;
+ data.activity=[{channel:'cursor',taskState:'done',unread:true}];
+ const box=createInbox({data,status:()=>({})});
+ box.activity('codex',{state:'working'});box.activity('codex',{state:'done'});
+ assert.equal(box.unread(),0);
+ box.activity('codex',{state:'done',reply:'final'});assert.equal(box.unread(),1);
+ box.action('read','codex');assert.equal(box.unread(),0);
 });
 test('PowerShell fallback and Node adapter both tag WorkBuddy permission / answer',()=>{
  const ps=read('integrations/agent-status.ps1');
@@ -39,18 +50,23 @@ test('Windows release remains manual-only and does not use Actions artifacts',()
  assert.doesNotMatch(workflow,/upload-artifact/);
  assert.match(workflow,/default: 'v1\.4\.0'/);
 });
-test('one caption names all live sources on hover and excludes stale or manual reports',()=>{
- const {activeAgents,describeAgent}=require('../src/status-display.js');
+test('the lamp lists active names in stable order and excludes stale and manual sources',()=>{
+ const {activeAgents,running}=require('../src/status-display.js');
  const agents=[{agent:'other',state:'working',stale:true},{agent:'manual',state:'thinking'},
   {agent:'workbuddy',state:'idle',attention:'permission'},{agent:'grok-bot',state:'done'},
   {agent:'cursor',state:'thinking'},{agent:'codex',state:'working',progress:42},{agent:'other-2',state:'idle'}];
  const all=activeAgents({agents});
- assert.deepEqual(all.map(describeAgent),['Codex · 工作中 42%','Cursor · 思考中','WorkBuddy · 等待授权','Grok Bot · 本轮完成']);
+ assert.deepEqual(running({agents}).map(a=>a.agent),['codex','cursor']);
  assert.deepEqual(activeAgents({agents:agents.reverse()}),all);
 });
-test('keep only the original envelope and thinking bulb, and honor reduced motion for work',()=>{
- const css=read('src/styles.css'),html=read('src/index.html');
- assert.ok(html.includes('id="thinking-bulb"')&&html.includes('id="letters"'));
- assert.doesNotMatch(html,/id="(?:icon-working|signals|team)"/);
- assert.ok(css.includes('prefers-reduced-motion:reduce){#label.working::after{animation:none'));
+test('WorkBuddy never accepts final text even when Codex and Cursor capture is enabled',()=>{
+ const {createInbox,initial}=require('../src/inbox.cjs');
+ const data=initial();data.capture=true;
+ const box=createInbox({data,status:()=>({})});
+ box.activity('workbuddy',{state:'working'});
+ box.activity('workbuddy',{state:'done',reply:'NOT_FOR_STORAGE'});
+ box.action('select','workbuddy');
+ assert.equal(box.unread(),0);
+ assert.deepEqual(data.activity.map(m=>m.taskState),['working','done']);
+ assert.equal(JSON.stringify(data).includes('NOT_FOR_STORAGE'),false);
 });

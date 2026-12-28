@@ -16,11 +16,23 @@
     return (status.agents||[]).filter(a=>!a.stale&&a.agent!=='manual'&&(a.attention||ACTIVE.has(a.state)))
       .sort((a,b)=>(ORDER.indexOf(a.agent)>>>0)-(ORDER.indexOf(b.agent)>>>0)||a.agent.localeCompare(b.agent));
   }
-  function describeAgent(a){
-    const pct=a.state==='working'&&a.progress!=null?' '+Math.round(a.progress)+'%':'';
-    return agentName(a.agent)+' · '+stateName(a)+pct;
+  function running(status){
+    return activeAgents(status).filter(a=>a.state==='working'||a.state==='thinking');
   }
-  const api=Object.freeze({agentName,stateName,activeAgents,describeAgent,signal});
+  function taskGroups(status,history=[],finished=new Map()){
+    const describe=a=>({name:agentName(a.agent),detail:stateName(a)+
+      (a.state==='working'&&a.progress!=null?' '+Math.round(a.progress)+'%':'')});
+    const busy=running(status).map(describe);
+    const waiting=activeAgents(status).filter(a=>a.attention||a.state==='error').map(describe);
+    const times=new Map(finished);
+    for(const m of history){
+      if(m.taskState==='done'&&m.at>(times.get(m.channel)||0))times.set(m.channel,m.at);
+    }
+    const recent=[...times].sort((a,b)=>b[1]-a[1]).slice(0,8)
+      .map(([id,at])=>({name:agentName(id),at}));
+    return {busy,waiting,recent};
+  }
+  const api=Object.freeze({agentName,stateName,signal,activeAgents,running,taskGroups});
   if(typeof module!=='undefined'&&module.exports)module.exports=api;
   if(root)root.HachiStatus=api;
 })(typeof window!=='undefined'?window:null);

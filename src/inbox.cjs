@@ -3,7 +3,7 @@ const {randomUUID,randomBytes}=require('node:crypto');
 const {createTransport,checkEndpoint}=require('./transport.cjs');
 const {agentName,stateName}=require('./status-display.js');
 
-const READERS=['codex','cursor'];
+const READERS=['codex','cursor','workbuddy'];
 const CHANNELS=['hachi','grok-bot','model','bridge'];
 const newToken=()=>randomBytes(24).toString('hex');
 function initial(){
@@ -17,6 +17,7 @@ function clean(value,max=4096){
 function createInbox({data=initial(),persist=()=>{},emit=()=>{},status,transport=createTransport()}){
  const pending=new Set();
  data.activity??=[];
+ for(const item of data.activity)if(!item.reply)item.unread=false;
  data.archives??=[];
  const getKey=(account,target)=>JSON.stringify([account||'',target]);
  function swap(account,target){
@@ -33,7 +34,7 @@ function createInbox({data=initial(),persist=()=>{},emit=()=>{},status,transport
  }
  function activity(agent,{state,attention,session,reply,at=Date.now()}){
   if(!READERS.includes(agent))return;
-  const text=data.capture&&typeof reply==='string'?reply.trim().slice(0,65536):'';
+  const text=agent!=='workbuddy'&&data.capture&&typeof reply==='string'?reply.trim().slice(0,65536):'';
   const items=data.activity;
   const prev=items.findLast(m=>m.channel===agent&&(!session||!m.session||m.session===session));
   const busy=['thinking','working'].includes(state);
@@ -46,7 +47,7 @@ function createInbox({data=initial(),persist=()=>{},emit=()=>{},status,transport
   const row=merge?prev:{id:randomUUID(),channel:agent,role:'in',state:'received'};
   if(!merge)items.push(row);
   Object.assign(row,{at,session:session||row.session,taskState:state,reply:!!text,label,
-   text:text||label,unread:!!(text||attention||state==='done'||state==='error')});
+   text:text||label,unread:!!text});
   if(items.length>160)items.splice(0,items.length-160);
   commit();
  }

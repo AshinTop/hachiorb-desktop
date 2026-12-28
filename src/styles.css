@@ -6,19 +6,15 @@ body{display:flex;align-items:center;justify-content:center;font-family:Segoe UI
 #orb.dragging{cursor:grabbing;/* Keep the same silhouette while dragging: no larger shadow/scale. */filter:drop-shadow(0 8px 15px rgba(0,0,0,.22))}
 #orb svg{display:block;width:100%!important;height:100%!important;overflow:visible!important}
 #loading{font-size:11px;letter-spacing:.15em;text-align:center;padding-top:44%;color:#8b8f99}
-#thinking-bulb{position:absolute;z-index:2;top:3%;right:4%;width:22%;max-width:56px;aspect-ratio:1;display:grid;place-items:center;border:1px solid rgba(255,224,143,.55);border-radius:50%;background:radial-gradient(circle at 50% 42%,rgba(95,74,28,.94),rgba(24,25,28,.94) 72%);box-shadow:0 0 8px rgba(255,205,85,.3),0 0 20px rgba(255,190,58,.2);pointer-events:none;transform-origin:center}
+#thinking-bulb{position:absolute;z-index:2;top:max(7px,3%);left:50%;translate:-50% 0;width:clamp(32px,16vw,48px);aspect-ratio:1;display:grid;place-items:center;border:1px solid rgba(255,224,143,.55);border-radius:50%;background:radial-gradient(circle at 50% 42%,rgba(95,74,28,.94),rgba(24,25,28,.94) 72%);box-shadow:0 0 8px rgba(255,205,85,.3),0 0 20px rgba(255,190,58,.2);pointer-events:auto;cursor:pointer;padding:0;transform-origin:center}
 #thinking-bulb[hidden]{display:none}
-#thinking-bulb:not([hidden]){animation:thinking-bulb-pulse 1.7s ease-in-out infinite}
 #thinking-bulb svg{display:block;width:68%;height:68%;overflow:visible;filter:drop-shadow(0 0 4px rgba(255,219,105,.75))}
 .bulb-rays{fill:none;stroke:#ffe28a;stroke-width:2.4;stroke-linecap:round}
 .bulb-glass{fill:#ffd85f;stroke:#fff0af;stroke-width:1.4;stroke-linejoin:round}
 .bulb-base{fill:none;stroke:#fff0af;stroke-width:2.5;stroke-linecap:round}
 @keyframes thinking-bulb-pulse{0%,100%{transform:translateY(1px) scale(.96);box-shadow:0 0 7px rgba(255,205,85,.25),0 0 15px rgba(255,190,58,.14)}50%{transform:translateY(-2px) scale(1.04);box-shadow:0 0 12px rgba(255,220,105,.5),0 0 24px rgba(255,190,58,.32)}}
-@media(prefers-reduced-motion:reduce){#thinking-bulb:not([hidden]){animation:none}}
-#label{position:absolute;bottom:0;left:50%;transform:translateX(-50%);max-width:85%;padding:3px 10px;background:rgba(15,17,23,.87);color:#e2e7ef;border:0;border-radius:14px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-size:10px;pointer-events:none;opacity:.86;transition:opacity .2s}
-body:hover #label:not([hidden]){opacity:1}
 
-#letters{position:absolute;top:8%;left:4%;z-index:3;display:grid;place-items:center;color:#dbe8ff;background:#111933ed;border:1px solid #93caff55;border-radius:50%;width:clamp(32px,16vw,48px);aspect-ratio:1;cursor:pointer;box-shadow:0 3px 12px #07112933}
+#letters{position:absolute;bottom:7%;right:max(8px,7%);z-index:3;display:grid;place-items:center;color:#dbe8ff;background:#111933ed;border:1px solid #93caff55;border-radius:50%;width:clamp(32px,16vw,48px);aspect-ratio:1;cursor:pointer;box-shadow:0 3px 12px #07112933}
 #letters svg{width:85%}
 #letters:hover,#letters:focus-visible{background:#254678;color:white}
 #letters b{position:absolute;right:-5px;top:-4px;font:700 11px/17px system-ui;min-width:17px;padding:0 3px;border-radius:12px;background:#92f3cf;color:#141c34}
@@ -37,19 +33,31 @@ body:hover #label:not([hidden]){opacity:1}
 
 #orb[data-facing=left] > svg{transform:scaleX(-1)}
 @media(max-width:161px){
- #letters{width:clamp(24px,20vw,30px);padding:3px;top:6%;left:3%}
+ #letters{width:clamp(24px,20vw,30px);padding:3px}
  #letters b{font-size:9px;line-height:14px;min-width:14px;padding:0 3px;right:-6px;top:-4px}
- #label{max-width:96%;line-height:14px;padding:1px 6px}
- #orb{top:2%}
+ #orb{top:5%}
 }
 @media(max-width:121px){
- #letters{left:2%;top:5%}
- #letters b{right:-8px;top:-4px;line-height:13px}
- #orb{width:86%;height:86%;left:7%;top:2%}
+ #letters{bottom:6%}
+ #letters b{right:-5px;top:-4px;line-height:13px}
+ #orb{width:86%;height:86%;left:7%;top:6%}
 }
 
-/* Keep the familiar single caption. A quiet moving highlight means work is ongoing. */
-#label{pointer-events:auto;cursor:help}
-#label.working::after{content:"";position:absolute;bottom:0;left:0;width:40%;height:2px;background:linear-gradient(90deg,transparent,#91eed9,transparent);animation:work-sweep 2.1s ease-in-out infinite}
-@keyframes work-sweep{from{transform:translateX(-100%)}to{transform:translateX(250%)}}
-@media(prefers-reduced-motion:reduce){#label.working::after{animation:none;left:30%}}
+/* The bulb and envelope are the only persistent controls. */
+#thinking-bulb.lit{animation:thinking-bulb-pulse 1.7s ease-in-out infinite}
+#thinking-bulb:not(.lit){background:#111933ed;border-color:#93caff55;box-shadow:0 3px 12px #07112933}
+#thinking-bulb:not(.lit) svg{filter:none}
+#thinking-bulb:not(.lit) .bulb-rays{opacity:0}
+#thinking-bulb:not(.lit) .bulb-glass{fill:transparent;stroke:#dbe8ff;stroke-width:2.6}
+#thinking-bulb:not(.lit) .bulb-base{stroke:#dbe8ff}
+#thinking-bulb:hover,#thinking-bulb:focus-visible{outline:1px solid #ffe7a7;outline-offset:1px}
+#thinking-bulb b{position:absolute;right:-4px;top:-4px;font:700 11px/17px system-ui;min-width:17px;padding:0 3px;border-radius:12px;background:#ffe293;color:#32260c}
+@media(max-width:161px){
+ #thinking-bulb{width:clamp(24px,20vw,30px);top:6px}
+ #thinking-bulb b{min-width:14px;font-size:9px;line-height:14px;top:-3px;right:-3px}
+}
+@media(max-width:121px){
+ #thinking-bulb{top:5px}
+ #thinking-bulb b{top:-2px;right:-2px}
+}
+@media(prefers-reduced-motion:reduce){#thinking-bulb.lit{animation:none}}

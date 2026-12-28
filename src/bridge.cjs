@@ -48,7 +48,7 @@ function createBridge(onChange = noop,options={}) {
  function commit(input,details){
   const value=validate(input);
   const result=sync(tracker.record(value));
-  if(value.agent==='codex'||value.agent==='cursor')
+  if(value.agent==='codex'||value.agent==='cursor'||value.agent==='workbuddy')
    options.mail?.activity?.(value.agent,{state:value.state,attention:value.attention,...details});
   return result;
  }
