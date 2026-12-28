@@ -67,12 +67,22 @@
   }
   current=status;
   if(changed && status.agent!=='manual' && ['done','error'].includes(status.state))react(status.state);
-  thinkingBulb.hidden=status.state!=='thinking';
-  label.textContent=`${window.HachiStatus.agentName(status.agent)} · ${window.HachiStatus.stateName(status)}`;
-  if(status.agent==='manual'&&status.state==='idle'&&status.task==='等待新任务')label.textContent='HachiOrb · 待机';
+  const {activeAgents,describeAgent}=window.HachiStatus;
+  const active=activeAgents(status);
+  thinkingBulb.hidden=!showStatus||!(status.state==='thinking'||active.some(a=>a.state==='thinking'));
+  const idle=status.agent==='manual'&&status.state==='idle'&&status.task==='等待新任务';
+  const name=idle?'HachiOrb':window.HachiStatus.agentName(status.agent);
+  const state=window.HachiStatus.stateName(status);
+  const pct=status.state==='working'&&status.progress!=null?' '+Math.round(status.progress)+'%':'';
+  const more=active.filter(a=>a.agent!==status.agent).length;
+  const full=name+' · '+state+pct;
+  const caption=(small?state:full)+(more?' +'+more:'');
+  if(label.textContent!==caption)label.textContent=caption;
   label.hidden=!showStatus;
-  label.setAttribute('aria-label',label.textContent);
-  if(small)label.textContent=HachiStatus.stateName(status);
+  label.classList.toggle('working',status.state==='working');
+  const detail=active.length?active.map(describeAgent).join('\n'):full;
+  if(label.title!==detail)label.title=detail;
+  label.setAttribute('aria-label',detail);
  }
  window.hachi.onState(updateStatus);
  window.hachi.onCursor(point=>{
@@ -84,12 +94,11 @@
  function applySettings(settings){
   small=settings.size<=120;
   mirror=HachiFace.orient(mount,settings);
-  updateStatus(current);
   applyBody(settings);
   gazeEnabled=!!settings.followCursor;
   locked=!!settings.locked;
   showStatus=settings.showStatus!==false;
-  label.hidden=!showStatus;
+  updateStatus(current);
   if(!gazeEnabled)ball.clearGaze();
  }
  window.hachi.onSettings(applySettings);

@@ -39,3 +39,18 @@ test('Windows release remains manual-only and does not use Actions artifacts',()
  assert.doesNotMatch(workflow,/upload-artifact/);
  assert.match(workflow,/default: 'v1\.4\.0'/);
 });
+test('one caption names all live sources on hover and excludes stale or manual reports',()=>{
+ const {activeAgents,describeAgent}=require('../src/status-display.js');
+ const agents=[{agent:'other',state:'working',stale:true},{agent:'manual',state:'thinking'},
+  {agent:'workbuddy',state:'idle',attention:'permission'},{agent:'grok-bot',state:'done'},
+  {agent:'cursor',state:'thinking'},{agent:'codex',state:'working',progress:42},{agent:'other-2',state:'idle'}];
+ const all=activeAgents({agents});
+ assert.deepEqual(all.map(describeAgent),['Codex · 工作中 42%','Cursor · 思考中','WorkBuddy · 等待授权','Grok Bot · 本轮完成']);
+ assert.deepEqual(activeAgents({agents:agents.reverse()}),all);
+});
+test('keep only the original envelope and thinking bulb, and honor reduced motion for work',()=>{
+ const css=read('src/styles.css'),html=read('src/index.html');
+ assert.ok(html.includes('id="thinking-bulb"')&&html.includes('id="letters"'));
+ assert.doesNotMatch(html,/id="(?:icon-working|signals|team)"/);
+ assert.ok(css.includes('prefers-reduced-motion:reduce){#label.working::after{animation:none'));
+});

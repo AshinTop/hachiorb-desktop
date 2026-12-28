@@ -46,7 +46,7 @@ function createAgentPresence({now=()=>Date.now(), ttl=DEFAULT_TTL}={}){
     return {
       focus:{...focus},
       agents:ordered.map(entry=>({
-        agent:entry.value.agent,state:entry.value.state,attention:entry.value.attention,
+        agent:entry.value.agent,state:entry.value.state,attention:entry.value.attention,progress:entry.value.progress,
         emotionId:entry.value.emotionId,reportedAt:new Date(entry.receivedAt).toISOString(),
         stale:rank(entry,timestamp,durations)<0 || !!(entry.value.attention && timestamp-entry.receivedAt>=durations.attention)
       }))

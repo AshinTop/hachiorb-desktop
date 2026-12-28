@@ -47,3 +47,9 @@ body:hover #label:not([hidden]){opacity:1}
  #letters b{right:-8px;top:-4px;line-height:13px}
  #orb{width:86%;height:86%;left:7%;top:2%}
 }
+
+/* Keep the familiar single caption. A quiet moving highlight means work is ongoing. */
+#label{pointer-events:auto;cursor:help}
+#label.working::after{content:"";position:absolute;bottom:0;left:0;width:40%;height:2px;background:linear-gradient(90deg,transparent,#91eed9,transparent);animation:work-sweep 2.1s ease-in-out infinite}
+@keyframes work-sweep{from{transform:translateX(-100%)}to{transform:translateX(250%)}}
+@media(prefers-reduced-motion:reduce){#label.working::after{animation:none;left:30%}}

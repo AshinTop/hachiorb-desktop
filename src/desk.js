@@ -4,7 +4,7 @@ const channels={
  hachi:['H','小助手','离线可用 · 本机指令','我能查看本机最近上报的任务、未读消息和当前时间。选择一句试试。'],
  'grok-bot':['G','Grok Bot','尚未连接','指定目标 Bot 后，可以收取新消息，也可以从这里回复。授权仍在原工具处理。'],
  codex:['C','Codex','本机任务','等待 Codex 新任务。启用自动接收后，进度和最终回复会出现在这里。'],
- cursor:['↗','Cursor','本机任务','等待 Cursor Agent 事件。安装或更新 Hook 后，在 Cursor 中开始一轮新任务。'],
+ cursor:['↗','Cursor','本机任务','在本机 Cursor 的 Agent 对话中提交新任务。仅打开编辑器或使用 Tab 补全不会触发任务上报。'],
  model:['✦','模型对话','尚未连接','连接本地模型或远程 API。模型对话和 Grok Bot 的消息分开保存。'],
  bridge:['↔','消息桥','本机程序收发','用本机接口向小球推送消息。你的回复会进入队列，接收程序确认后显示已送达。']
 };
@@ -128,8 +128,22 @@ function updateBotList(config){
  if($('botFilter').hidden)$('botFilter').value='';
  filterBots();
 }
+function cursorHealth(){
+ const last=data.status.agents.find(a=>a.agent==='cursor');
+ const problem={missing:'未找到桌宠 Hook',partial:'Hook 不完整',invalid:'Hook 配置不可读'}[data.cursorSetup];
+ if(last){
+  const time=new Date(last.reportedAt).toLocaleTimeString('zh-CN');
+  const state=HachiStatus.stateName(last);
+  return {brief:last.stale?'上次 · '+state:state,line:(last.stale?'上次':'已收到')+' · '+state+' · '+time+(problem?' · '+problem:'')};
+ }
+ if(problem)return {brief:problem,line:problem+' · 请运行便携包中的 Hook 安装脚本'};
+ if(data.cursorSetup==='ready')return {brief:'等待任务',line:'Hook 已配置 · 等待本次启动后的首个 Agent 事件'};
+ return {brief:'未上报',line:'等待 Cursor Agent 上报'};
+}
 function render(){
  const {messages,config,status}=data;
+ const cursor=cursorHealth();
+ $('cursorHealth').textContent='Cursor · '+cursor.line;
  updateBotList(config);
  $('botNotice').textContent=data.botNotice||(config.allBots?(data.discovering?'正在查找个人 Bot…':'当前账号 · '+(1+data.bots.length)+' 个个人 Bot'):'');
  $('warning').textContent=data.warning;$('warning').hidden=!data.warning;
@@ -145,19 +159,20 @@ function render(){
  }
  const notice=status.agents.find(a=>!a.stale&&a.attention);
  $('activityHint').textContent=notice?HachiStatus.stateName(notice):'';
- const ids=['codex','cursor','workbuddy','grok-bot'];
+ const ids=[...new Set(['codex','cursor','workbuddy','grok-bot',...status.agents.map(a=>a.agent).filter(id=>id!=='manual')])];
  ids.sort((a,b)=>Number(status.agent===b)-Number(status.agent===a));
  $('agents').replaceChildren(...ids.map(id=>{
   const a=status.agents.find(x=>x.agent===id);
   const supported=['codex','cursor','grok-bot'].includes(id);
   const row=supported?button(HachiStatus.agentName(id),()=>select(id)):node('div',HachiStatus.agentName(id));
   row.className='agent';
-  const grok=id==='grok-bot'&&config.target;
+  const live=a&&!a.stale;
+  const grok=id==='grok-bot'&&config.target&&!live;
   const recent=messages.findLast(m=>m.channel===id);
-  row.append(node('small',grok?(data.error?'同步异常':data.lastSync?'已同步':'待同步'):
+  row.append(node('small',id==='cursor'?cursor.brief:grok?(data.error?'同步异常':data.lastSync?'已同步':'待同步'):
    !a?(recent?'有记录':'未上报'):a.stale?'上次 · '+HachiStatus.stateName(a):HachiStatus.stateName(a)));
   if(a)row.title='最近上报 '+new Date(a.reportedAt).toLocaleString('zh-CN');
-  if(a&&!a.stale)row.classList.add(a.attention?'attention':'active');
+  if(live){row.classList.add(a.attention?'attention':'active');row.dataset.signal=HachiStatus.signal(a);}
   return row;
  }));
  $('recipient').textContent=channel==='grok-bot'&&config.target?(config.botName||config.target):channels[channel][1];
@@ -169,6 +184,7 @@ function render(){
  if(channel==='model'&&config.model)connection=config.model+' · '+new URL(config.url).host;
  if(isGrok&&bot.target)connection=botLabel(bot)+' · '+connection;
  if(reader())connection=data.capture?'自动接收 · 仅本机加密保存':'仅状态上报 · 可在连接中开启回复';
+ if(channel==='cursor')connection=cursor.line+(data.capture?' · 接收回复':' · 仅状态');
  $('readOnly').hidden=!reader();$('send').hidden=reader();
  $('connection').textContent=connection;
  $('refresh').hidden=!isGrok||!config.target;

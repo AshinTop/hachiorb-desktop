@@ -56,9 +56,9 @@ function createBridge(onChange = noop,options={}) {
   const next=tracker.snapshot();
   const unchanged=state.agent===next.focus.agent && state.state===next.focus.state &&
    state.attention===next.focus.attention && state.emotionId===next.focus.emotionId && state.task===next.focus.task;
-  if(!unchanged)return sync(next);
-  // Keep history freshness available even when visible focus has not changed.
-  state={...state,agents:next.agents};
+  // A secondary agent can expire even while the focused agent keeps working.
+  if(!unchanged || state.agents.length!==next.agents.length ||
+     next.agents.some((a,i)=>a.stale!==state.agents[i].stale))return sync(next);
   return state;
  }
  function route(req,res){

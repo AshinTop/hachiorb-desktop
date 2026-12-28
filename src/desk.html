@@ -36,6 +36,7 @@
 <main id="settings" hidden><form id="config" autocomplete="off">
 <fieldset><legend>Codex 与 Cursor</legend>
 <label><input id="capture" type="checkbox">自动接收任务进度和最终回复，仅在本机加密保存</label>
+<p id="cursorHealth"></p>
 <p>立即生效，只接收之后的新事件。Codex 读取本机新写入的任务事件，Cursor 需要安装回复 Hook。关闭后仅保留状态上报。历史记录可以在各自会话中清空。</p></fieldset>
 <fieldset><legend>Grok Bot</legend><label id="savedLabel" hidden>切回已保存的会话 <select id="savedBots"></select></label><p id="installed"></p><div id="accountTools"><label>登录账号<select id="account"><option value="">使用 gbot 默认账号</option></select></label><button type="button" id="listAccounts">读取账号</button>
 <label>个人 Bot<select id="bots" disabled><option value="">也可在下方输入</option></select></label><button type="button" id="listBots">查找 Bot</button></div>

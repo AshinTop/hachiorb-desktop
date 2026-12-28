@@ -2,6 +2,7 @@
 const {app,BrowserWindow,Notification,ipcMain,safeStorage,clipboard,screen,shell,dialog}=require('electron');
 const path=require('node:path');
 const fs=require('node:fs');
+const {cursorSetup}=require('./cursor-setup.cjs');
 const {startReaders}=require('./agent-replies.cjs');
 const {initial}=require('./inbox.cjs');
 const {createBotPool}=require('./bot-pool.cjs');
@@ -28,8 +29,12 @@ function createDesk({record,pet,status,settings,port,tray,changeBody,changeEmoti
    warning='';
   }catch{warning='本机保存失败，请检查磁盘和权限。当前更改可能丢失。';}
  }
+ let cursorChecked=0,cursorState;
  function snapshot(){
-  return {...mail.view(),settings:settings(),port:port(),version:app.getVersion(),warning:warning||readerWarning,
+  if(Date.now()-cursorChecked>5000){
+   cursorState=cursorSetup();cursorChecked=Date.now();
+  }
+  return {...mail.view(),cursorSetup:cursorState,settings:settings(),port:port(),version:app.getVersion(),warning:warning||readerWarning,
    gbot:!!gbotBin(),bodies:BODIES,groups};
  }
  function publish(event){

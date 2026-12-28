@@ -188,3 +188,6 @@ aside details.current>summary,#activityHint{color:var(--pop)}
 @keyframes send-spin{to{transform:rotate(360deg)}}
 @media(prefers-reduced-motion:reduce){.sending .receipt::before{animation:none}}
 @media(max-width:630px){.bubble{max-width:96%}}
+#agents [data-signal=error] small{color:#ff9eae}
+#agents [data-signal=thinking] small{color:#ffe189}
+#agents [data-signal=input] small{color:#c6b4ff}

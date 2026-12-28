@@ -100,3 +100,16 @@ test('HTTP bridge retains per-Agent history and GET focus returns selected activ
   assert.equal(awaiting.agent,'workbuddy');assert.equal(awaiting.attention,'permission');
  }finally{await bridge.close()}
 });
+test('secondary completion expiry is broadcast even while focus and progress remain stable',()=>{
+ let clock=1000;
+ const updates=[];
+ const bridge=createBridge(s=>updates.push(s),{now:()=>clock,ttl:{terminal:200,busy:1000}});
+ bridge.commit({agent:'codex',state:'working',progress:32});
+ bridge.commit({agent:'cursor',state:'done'});
+ clock+=201;bridge.refresh();bridge.refresh();
+ assert.equal(updates.length,3);
+ const last=updates.at(-1);
+ assert.equal(last.agent,'codex');
+ assert.equal(last.agents.find(a=>a.agent==='codex').progress,32);
+ assert.equal(last.agents.find(a=>a.agent==='cursor').stale,true);
+});
