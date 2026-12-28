@@ -211,9 +211,12 @@ async function setupApp(){
  windowPet.on('move',()=>{normalizeDragSize();reorient();});
  screen.on('display-metrics-changed',reorient);
  windowPet.on('resize',normalizeDragSize);
- windowPet.once('ready-to-show',()=>{// Windows may apply a minimum creation size or round a restored window at high DPI.
-   windowPet.setBounds({...start,width:settings.size,height:settings.size},false);
-   windowPet.showInactive();applySettings();});
+ windowPet.once('ready-to-show',()=>{
+  windowPet.showInactive();
+  // On Windows the first native show can override pre-show bounds at high DPI.
+  windowPet.setBounds({...start,width:settings.size,height:settings.size},false);
+  applySettings();
+ });
  await windowPet.loadFile(path.join(__dirname,'index.html'));
  desk.readers();
  tray=new Tray(nativeImage.createFromPath(path.join(ROOT,'assets/tray.png')));
