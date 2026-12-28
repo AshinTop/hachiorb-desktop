@@ -110,9 +110,9 @@ function createInbox({data=initial(),persist=()=>{},emit=()=>{},status,transport
   data.config={url,model,key,target,account,botName,allBots:!!next.allBots,sync:!!next.sync,notify:!!next.notify};
   error='';backoff=0;commit();
  }
- async function sync(manual=false){
+ async function sync(manual=false,forFirstSend=false){
   const {target}=data.config;
-  if(!target||syncing||pending.has('grok-bot'))return;
+  if(!target||syncing||(!forFirstSend&&pending.has('grok-bot')))return;
   if(!manual&&(!data.config.sync||Date.now()<backoff))return;
   syncing=true;let finish;afterSync=new Promise(resolve=>{finish=resolve;});emit();
   let event;
@@ -129,6 +129,11 @@ function createInbox({data=initial(),persist=()=>{},emit=()=>{},status,transport
     if(m.role==='unknown'&&data.messages.some(x=>x.channel==='grok-bot'&&x.role==='out'&&x.text===m.text))continue;
     add('grok-bot','in',m.text.slice(0,16384),'received',{unread:!first,history:first});
     if(!first)event='incoming';
+   }
+   // The history fetched during the first send predates the outgoing bubble.
+   if(first){
+    const i=data.messages.findIndex(m=>m.channel==='grok-bot'&&m.state==='sending');
+    if(i>=0)data.messages.push(...data.messages.splice(i,1));
    }
    data.initialized=true;data.cursor=[...seen].slice(-512);
    lastSync=Date.now();error='';backoff=lastSync+15000;
@@ -147,7 +152,7 @@ function createInbox({data=initial(),persist=()=>{},emit=()=>{},status,transport
   if(/时间|几点|time/i.test(text))return new Date().toLocaleString('zh-CN');
   return '我是本地小助手，可以查「任务状态」「未读消息」和「时间」。要自由对话，请切换到 Grok Bot 或模型。';
  }
- async function send(channel,raw){
+ async function send(channel,raw,clientId){
   if(!CHANNELS.includes(channel))throw Error('未知会话');
   const text=clean(raw);
   const {target,url,model}=data.config;
@@ -155,23 +160,21 @@ function createInbox({data=initial(),persist=()=>{},emit=()=>{},status,transport
   if(channel==='grok-bot'&&!target)throw Error('先在连接设置中填写 Bot 名称。');
   if(channel==='model'&&(!url||!model))throw Error('先在连接设置中配置模型。');
   if(channel==='bridge'&&outbox().length>=30)throw Error('发件箱已满，请连接接收端或取消排队。');
-  if(channel==='grok-bot'&&syncing){
-   const previous=data.config;
-   await afterSync;
-   if(previous!==data.config||pending.has(channel)||syncing)throw Error('会话有变化，请确认后发送。');
-   if(error)throw Error(error);
-  }
-  if(channel==='grok-bot'&&!lastSync){
-   await sync(true);
-   if(syncing||pending.has(channel)||!lastSync||target!==data.config.target)throw Error('请确认会话后重试。');
-  }
+  // Reserve the channel before any async work, including initial history.
   pending.add(channel);
-  const row=add(channel,'out',text,'sending');
+  const id=typeof clientId==='string'&&/^[a-f0-9-]{36}$/i.test(clientId)?clientId:undefined;
+  const row=add(channel,'out',text,'sending',id?{clientId:id}:{});
   let event='sent';
   try{
    commit('sending');
    if(channel==='bridge')row.state='queued';
    else if(channel==='grok-bot'){
+    // Once a baseline exists an unrelated background read need not delay a send.
+    if(!data.initialized){
+     if(syncing)await afterSync;
+     else await sync(true,true);
+     if(!data.initialized)throw Error(error||'未能载入会话，消息未发出。');
+    }
     await transport.send(target,text,data.config.account);
     backoff=Date.now()+1500;
     row.state='sent';

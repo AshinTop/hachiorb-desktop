@@ -1,6 +1,6 @@
 {
   "name": "hachiorb-desktop",
-  "version": "1.5.2",
+  "version": "1.5.3",
   "private": true,
   "description": "Grok Ball Pro nine-body floating desktop companion for Windows",
   "main": "src/main.cjs",
@@ -14,10 +14,13 @@
     "pack:win": "electron-packager . HachiOrb --platform=win32 --arch=x64 --out=release --overwrite --asar --icon=assets/app.ico --prune=true --ignore=^/release$ --ignore=^/tests$ --ignore=^/examples$ && node scripts/stage-portable-hooks.cjs"
   },
   "devDependencies": {
-    "electron": "45.4.1",
-    "@electron/packager": "20.3.0"
+    "@electron/packager": "20.3.0",
+    "electron": "45.4.1"
   },
   "engines": {
     "node": ">=22"
+  },
+  "dependencies": {
+    "markdown-it": "15.2.2"
   }
 }

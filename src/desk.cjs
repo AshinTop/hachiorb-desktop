@@ -1,11 +1,12 @@
 'use strict';
-const {app,BrowserWindow,Notification,ipcMain,safeStorage,clipboard,screen,shell}=require('electron');
+const {app,BrowserWindow,Notification,ipcMain,safeStorage,clipboard,screen,shell,dialog}=require('electron');
 const path=require('node:path');
 const fs=require('node:fs');
 const {startReaders}=require('./agent-replies.cjs');
 const {initial}=require('./inbox.cjs');
 const {createBotPool}=require('./bot-pool.cjs');
 const {gbotBin,createTransport}=require('./transport.cjs');
+const {webUrl}=require('./markdown.js');
 const {BODIES}=require('./ball-catalog.cjs');
 const {EMOTIONS}=require('./bridge.cjs');
 
@@ -80,7 +81,7 @@ function createDesk({record,pet,status,settings,port,tray,changeBody,changeEmoti
     case 'accounts':return {value:await createTransport().accounts()};
     case 'bots':return {value:await createTransport().bots(arg)};
     case 'view':return {value:snapshot()};
-    case 'send':return {value:await mail.send(arg.channel,arg.text)};
+    case 'send':return {value:await mail.send(arg.channel,arg.text,arg.clientId)};
     case 'capture':
      if(blocked)throw Error('本机加密存储不可用。');
      mail.action('capture',arg);readers();publish();break;
@@ -91,6 +92,16 @@ function createDesk({record,pet,status,settings,port,tray,changeBody,changeEmoti
     case 'react':if(['hello','giggle','wow','curious','rain','love','nap','focus','cheer','magic','shy','wake'].includes(arg))publish(arg);break;
     case 'emotion':if(EMOTIONS.has(arg))changeEmotion(arg);break;
     case 'preference':update(arg);publish();break;
+    case 'open-link':{
+     const url=webUrl(arg);
+     if(!url)throw Error('仅支持网页链接。');
+     const {response}=await dialog.showMessageBox(win,{
+      type:'question',message:'在默认浏览器打开此链接？',detail:url,
+      buttons:['取消','打开网页'],defaultId:0,cancelId:0
+     });
+     if(response===1)await shell.openExternal(url);
+     break;
+    }
     case 'guide':await shell.openExternal('https://github.com/AshinTop/hachiorb-desktop/blob/main/INTEGRATIONS.md');break;
     case 'copy-token':{
      const token=mail.token();

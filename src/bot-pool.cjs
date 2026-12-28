@@ -111,9 +111,9 @@ function createBotPool({data,status,persist,emit,transport=createTransport(),now
   const index=round++%boxes.length;
   await boxes[index].sync();
  }
- function send(channel,text){
-  if(peers.has(channel))return peers.get(channel).send('grok-bot',text);
-  return primary.send(channel,text);
+ function send(channel,text,clientId){
+  if(peers.has(channel))return peers.get(channel).send('grok-bot',text,clientId);
+  return primary.send(channel,text,clientId);
  }
  return {...primary,configure,action,sync,send,view,discover,
   unread:()=>primary.unread()+[...peers.values()].reduce((sum,p)=>sum+p.unread(),0)};

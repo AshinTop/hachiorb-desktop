@@ -24,7 +24,7 @@
 <div id="feed" role="log" aria-label="会话记录" tabindex="0"></div>
 <div id="readOnly" hidden>只读 · 回复和授权请回到原应用处理 <button id="manage">接收设置</button></div>
 <form id="send"><textarea rows="2" id="message" maxlength="4096" aria-label="输入消息" placeholder="输入消息…" required></textarea>
-<div class="sendbar"><small id="hint">Enter 发送 · Shift + Enter 换行</small><button class="primary" id="submit">发送 ↑</button></div></form>
+<div class="sendbar"><small id="hint" role="status" aria-live="polite">Enter 发送 · Shift + Enter 换行</small><button class="primary" id="submit">发送 ↑</button></div></form>
 </section></main>
 <main id="looks" hidden>
 <div class="preview"><div id="mini"></div><div><h2 id="current"></h2><p>选择表情试演 8 秒。授权提醒优先。</p><div id="bodies"></div></div></div>
@@ -53,5 +53,7 @@
 <button type="button" id="token">复制令牌</button> <button type="button" id="rotate">重置令牌</button> <button type="button" id="guide">接入指南 ↗</button></fieldset>
 <div class="save"><label><input type="checkbox" id="notify">桌面提醒（隐藏正文）</label><button class="primary">保存连接</button></div></form></main>
 <div role="status" id="toast" hidden></div>
-<script src="../vendor/grok-ball.js"></script><script src="face.js"></script><script src="status-display.js"></script><script src="desk.js"></script>
+<script src="../vendor/grok-ball.js"></script><script src="face.js"></script><script src="status-display.js"></script>
+<script src="../node_modules/markdown-it/dist/browser/markdown-it.umd.min.js"></script>
+<script src="markdown.js"></script><script src="desk.js"></script>
 </body></html>

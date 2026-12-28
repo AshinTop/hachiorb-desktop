@@ -8,8 +8,8 @@ const channels={
  model:['✦','模型对话','尚未连接','连接本地模型或远程 API。模型对话和 Grok Bot 的消息分开保存。'],
  bridge:['↔','消息桥','本机程序收发','用本机接口向小球推送消息。你的回复会进入队列，接收程序确认后显示已送达。']
 };
-const drafts=new Map();
-let data,tab='chat',channel,toastTimer,mini,lastBody,lastFace,signature='',reading=false,inFlight=false;
+const drafts=new Map(),inFlight=new Map();
+let data,tab='chat',channel,toastTimer,mini,lastBody,lastFace,signature='',reading=false;
 function node(name,text,cls){
  const el=document.createElement(name);if(cls)el.className=cls;
  if(text!=null)el.textContent=text;
@@ -44,6 +44,7 @@ function botLabel(c){
 }
 function select(next){
  if(channel===next)return;
+ clearTimeout(toastTimer);$('toast').hidden=true;
  drafts.set(channel,$('message').value);
  revealChannel(next);
  channel=next;$('message').value=drafts.get(next)||'';
@@ -171,17 +172,36 @@ function render(){
  $('readOnly').hidden=!reader();$('send').hidden=reader();
  $('connection').textContent=connection;
  $('refresh').hidden=!isGrok||!config.target;
- $('refresh').disabled=info.syncing||data.busy.includes(channel);
- $('submit').disabled=data.busy.includes(channel)||inFlight;
- $('submit').textContent=$('submit').disabled?'发送中…':'发送 ↑';
+ const sending=inFlight.get(channel);
+ const busy=!!sending||data.busy.includes(channel);
+ $('refresh').disabled=info.syncing||busy;
+ $('submit').disabled=busy;
+ $('submit').textContent=busy?'发送中…':'发送 ↑';
+ $('hint').textContent=busy?'发送完成后可继续发送':'Enter 发送 · Shift + Enter 换行';
  const rows=messages.filter(m=>m.channel===channel);
+ // Draw on the same input event, then reconcile with the encrypted inbox by ID.
+ if(sending&&!rows.some(m=>m.clientId===sending.clientId))rows.push(sending);
  $('delete').hidden=!rows.length;
- const key=JSON.stringify([channel,rows.map(m=>[m.id,m.state,m.at,m.label,m.reply])]);
+ $('delete').disabled=busy;
+ const key=JSON.stringify([channel,rows.map(m=>[m.id,m.state,m.at,m.label,m.reply,m.reason])]);
  if(key!==signature){
   const feed=$('feed');
   const bottom=feed.scrollHeight-feed.clientHeight-feed.scrollTop<35||feed.dataset.channel!==channel;
+  const existing=new Map([...feed.children].map(item=>[item.dataset.id,item]));
   signature=key;feed.dataset.channel=channel;
-  feed.replaceChildren(...rows.map(bubble));
+  const next=rows.map(m=>{
+   const previous=existing.get(m.id);
+   const version=JSON.stringify([m.state,m.at,m.label,m.reply,m.reason]);
+   if(previous?.dataset.version===version)return previous;
+   const el=bubble(m);
+   el.dataset.id=m.id;el.dataset.version=version;
+   return el;
+  });
+  // Preserve existing message DOM (including table scroll positions).
+  for(let i=0;i<next.length;i++){
+   if(feed.children[i]!==next[i])feed.insertBefore(next[i],feed.children[i]||null);
+  }
+  while(feed.children.length>next.length)feed.lastElementChild.remove();
   if(!rows.length){
    const block=node('div',null,'empty'),logo=node('img');
    logo.src='../assets/app.png';logo.alt='';
@@ -190,22 +210,34 @@ function render(){
    else block.append(button('连接设置',()=>panel('settings')));
    feed.append(block);
   }
-  if(bottom||rows.at(-1)?.role==='out')feed.scrollTop=feed.scrollHeight;
+  if(bottom||sending)feed.scrollTop=feed.scrollHeight;
  }
  if(tab==='looks')appearance();
  requestAnimationFrame(readVisible);
 }
 function bubble(m){
  const row=node('article',null,'bubble '+m.role+' '+m.state);
+ const content=(m.taskState&&!m.reply)||!window.HachiMarkdown?
+  node('div',m.text,'content'):HachiMarkdown.render(m.text,url=>run('open-link',url));
  if(m.taskState){
   if(!m.reply)row.classList.add('progress');
-  row.append(node('div',m.text),node('small',[new Date(m.at).toLocaleString('zh-CN'),m.reply?'最终回复':'任务状态',m.session&&'会话 '+m.session].filter(Boolean).join(' · ')));
+  row.append(content,node('small',[new Date(m.at).toLocaleString('zh-CN'),m.reply?'最终回复':'任务状态',m.session&&'会话 '+m.session].filter(Boolean).join(' · ')));
   return row;
  }
- const state={queued:'排队中',sent:(m.channel==='grok-bot'||m.channel.startsWith('bot-'))?'已提交':'已送达',failed:'未确认',sending:'发送中',received:'收到',cancelled:'已取消'}[m.state];
+ const state={queued:'排队中',sent:(m.channel==='grok-bot'||m.channel.startsWith('bot-'))?'已发送':'已送达',failed:'发送未确认',sending:'发送中…',received:'收到',cancelled:'已取消'}[m.state];
  const time=new Date(m.at).toLocaleString('zh-CN',{month:'numeric',day:'numeric',hour:'2-digit',minute:'2-digit'});
- row.append(node('div',m.text),node('small',(m.history?'历史同步':time)+' · '+state+(m.reason?' · '+m.reason:'')));
- if(m.state==='failed')row.append(button('重新编辑',()=>{$('message').value=m.text;$('message').focus();}));
+ const meta=node('small',m.history?'历史同步':time);
+ const receipt=node('span',state,'receipt');
+ if(m.state==='sending')receipt.setAttribute('role','status');
+ if(state==='已发送')receipt.title='Grok Bot 已接受提交，尚未确认对方已读。';
+ meta.append(receipt);
+ if(m.reason)meta.append(' · '+m.reason);
+ row.append(content,meta);
+ if(m.state==='failed')row.append(button('重新编辑',()=>{
+  const input=$('message');
+  if(input.value&&input.value!==m.text&&!confirm('用这条未确认的消息替换当前草稿？'))return;
+  input.value=m.text;input.focus();
+ }));
  if(m.state==='queued')row.append(button('取消排队',()=>{if(confirm('已被接收端取走的指令可能仍会执行。取消排队？'))run('cancel',m.id);}));
  return row;
 }
@@ -294,16 +326,30 @@ async function start(){
  };
  $('send').onsubmit=async e=>{
   e.preventDefault();
-  const value=$('message').value,target=channel;
-  if(inFlight||!value.trim())return;
-  inFlight=true;render();
+  const input=$('message'),value=input.value,target=channel;
+  if(reader()||inFlight.has(target)||data.busy.includes(target)||!value.trim())return;
+  if(target==='grok-bot'&&!data.config.target)return toast('请先在连接中选择 Grok Bot。');
+  if(target==='model'&&(!data.config.url||!data.config.model))return toast('请先在连接中配置模型。');
+  const clientId=crypto.randomUUID();
+  inFlight.set(target,{id:clientId,clientId,at:Date.now(),channel:target,role:'out',text:value.trim(),state:'sending'});
+  input.value='';drafts.delete(target);render();input.focus();
+  $('feed').scrollTop=$('feed').scrollHeight;
   try{
-   const res=await request('send',{channel:target,text:value});
-   if(channel===target&&$('message').value===value)$('message').value='';
-   if(drafts.get(target)===value)drafts.delete(target);
-   if(res.state==='failed')toast('未确认送达，请核对会话后再试。');
-  }catch(err){toast(err.message);}
-  finally{inFlight=false;render();}
+   const res=await request('send',{channel:target,text:value,clientId});
+   const name=channels[target]?.[1]||'会话';
+   if(res.state==='failed')toast(name+' · 发送未确认，请核对后再试。');
+   else if(res.state==='sent'&&(target==='grok-bot'||target.startsWith('bot-')))
+    toast('已发送至 '+(target==='grok-bot'?data.config.botName||data.config.target:name));
+  }catch(err){
+   // Validation or IPC failure before a real bubble exists. Never replace a newer draft.
+   if(!data.messages.some(m=>m.clientId===clientId)){
+    const draft=channel===target?input.value:drafts.get(target);
+    const restored=draft?value+'\n'+draft:value;
+    if(channel===target)input.value=restored;
+    else drafts.set(target,restored);
+   }
+   toast(err.message);
+  }finally{inFlight.delete(target);render();}
  };
  $('manage').onclick=()=>panel('settings');
  $('capture').onchange=async()=>{
