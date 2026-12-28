@@ -37,9 +37,9 @@ function createDesk({record,pet,status,settings,port,tray,changeBody,changeEmoti
   return {...mail.view(),cursorSetup:cursorState,settings:settings(),port:port(),version:app.getVersion(),warning:warning||readerWarning,
    gbot:!!gbotBin(),bodies:BODIES,groups};
  }
- const updateTasks=require('./tasks.cjs').taskPanel(pet,status,()=>data.activity);
+ const tasks=require('./tasks.cjs').taskPanel(pet,status,()=>data.activity);
  function publish(event){
-  updateTasks();
+  tasks.update();
   const orb=pet();
   if(orb&&!orb.isDestroyed())orb.webContents.send('hachi:pulse',{event,count:mail.unread()});
   if(win&&!win.isDestroyed())win.webContents.send('desk:update',snapshot());
@@ -123,6 +123,6 @@ function createDesk({record,pet,status,settings,port,tray,changeBody,changeEmoti
  });
  const timer=setInterval(()=>mail.sync().catch(()=>{}),3500);
  app.once('before-quit',()=>{clearInterval(timer);notifier?.close();});
- return {mail,open,publish,readers};
+ return {mail,open,publish,readers,toggleTasks:tasks.toggle};
 }
 module.exports={createDesk};

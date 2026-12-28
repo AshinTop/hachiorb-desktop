@@ -1,8 +1,13 @@
-:root {color-scheme:dark}
+:root {
+ color-scheme:dark;
+ --orb-left:1vw;--orb-size:88vw;--mail-size:clamp(32px,16vw,48px);
+ /* 4:30 on the visible sphere. Project radius + 0.28 button diameters onto both axes. */
+ --mail-offset:calc(var(--orb-size) * .31 + var(--mail-size) * .2);
+}
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
 html,body{width:100%;height:100%;margin:0;background:transparent!important;overflow:hidden;-webkit-user-select:none;user-select:none}
 body{display:flex;align-items:center;justify-content:center;font-family:Segoe UI,Inter,"Microsoft YaHei",sans-serif}
-#orb{position:absolute;left:1%;top:6%;width:88%;height:88%;cursor:grab;touch-action:none;outline:none;overflow:visible;filter:drop-shadow(0 8px 15px rgba(0,0,0,.22))}
+#orb{position:absolute;left:var(--orb-left);top:calc(50% - var(--orb-size) / 2);width:var(--orb-size);height:var(--orb-size);cursor:grab;touch-action:none;outline:none;overflow:visible;filter:drop-shadow(0 8px 15px rgba(0,0,0,.22))}
 #orb.dragging{cursor:grabbing;/* Keep the same silhouette while dragging: no larger shadow/scale. */filter:drop-shadow(0 8px 15px rgba(0,0,0,.22))}
 #orb svg{display:block;width:100%!important;height:100%!important;overflow:visible!important}
 #loading{font-size:11px;letter-spacing:.15em;text-align:center;padding-top:44%;color:#8b8f99}
@@ -14,10 +19,10 @@ body{display:flex;align-items:center;justify-content:center;font-family:Segoe UI
 .bulb-base{fill:none;stroke:#fff0af;stroke-width:2.5;stroke-linecap:round}
 @keyframes thinking-bulb-pulse{0%,100%{transform:translateY(1px) scale(.96);box-shadow:0 0 7px rgba(255,205,85,.25),0 0 15px rgba(255,190,58,.14)}50%{transform:translateY(-2px) scale(1.04);box-shadow:0 0 12px rgba(255,220,105,.5),0 0 24px rgba(255,190,58,.32)}}
 
-#letters{position:absolute;bottom:7%;right:max(8px,7%);z-index:3;display:grid;place-items:center;color:#dbe8ff;background:#111933ed;border:1px solid #93caff55;border-radius:50%;width:clamp(32px,16vw,48px);aspect-ratio:1;cursor:pointer;box-shadow:0 3px 12px #07112933}
-#letters svg{width:85%}
+#letters{position:absolute;left:calc(var(--orb-left) + var(--orb-size) / 2 + var(--mail-offset));top:calc(50% + var(--mail-offset));transform:translate(-50%,-50%);padding:0;z-index:3;display:grid;place-items:center;color:#dbe8ff;background:#152039;border:1px solid #b6d6ff88;border-radius:50%;width:var(--mail-size);aspect-ratio:1;cursor:pointer;box-shadow:0 2px 6px #07112938}
+#letters svg{width:60%;display:block}
 #letters:hover,#letters:focus-visible{background:#254678;color:white}
-#letters b{position:absolute;right:-5px;top:-4px;font:700 11px/17px system-ui;min-width:17px;padding:0 3px;border-radius:12px;background:#92f3cf;color:#141c34}
+#letters b{position:absolute;right:-6px;top:-6px;font:700 11px/17px system-ui;min-width:17px;padding:0 3px;border-radius:12px;background:#92f3cf;color:#141c34;box-shadow:0 0 0 1px #152039}
 #sparkles{position:absolute;inset:0;pointer-events:none;overflow:hidden}
 #sparkles i{position:absolute;color:#ffd670;left:13%;top:50%;font:700 11vw/1 "Segoe UI Symbol",sans-serif;text-shadow:0 2px 6px #793b86;animation:twinkle 1.8s ease both}
 #sparkles i:nth-child(2){left:77%;top:28%;animation-delay:.2s;color:#b1fbe6}
@@ -33,23 +38,16 @@ body{display:flex;align-items:center;justify-content:center;font-family:Segoe UI
 
 #orb[data-facing=left] > svg{transform:scaleX(-1)}
 @media(max-width:161px){
- #letters{width:clamp(24px,20vw,30px);padding:3px}
- #letters b{font-size:9px;line-height:14px;min-width:14px;padding:0 3px;right:-6px;top:-4px}
- #orb{top:7%;width:86%;height:86%}
+ :root{--mail-size:clamp(24px,20vw,30px);--orb-size:86vw}
+ #letters b{font-size:9px;line-height:14px;min-width:14px;padding:0 3px;right:-6px;top:-6px}
 }
 @media(max-width:121px){
- #letters{bottom:6%}
- #letters b{right:-5px;top:-4px;line-height:13px}
- #orb{left:2%;top:9%;width:82%;height:82%}
+ :root{--orb-left:2vw;--orb-size:82vw}
+ #letters b{right:-6px;top:-6px;line-height:13px}
 }
 
-/* The bulb and envelope are the only persistent controls. */
-#thinking-bulb.lit{animation:thinking-bulb-pulse 1.7s ease-in-out infinite}
-#thinking-bulb:not(.lit){background:#111933ed;border-color:#93caff55;box-shadow:0 3px 12px #07112933}
-#thinking-bulb:not(.lit) svg{filter:none}
-#thinking-bulb:not(.lit) .bulb-rays{opacity:0}
-#thinking-bulb:not(.lit) .bulb-glass{fill:transparent;stroke:#dbe8ff;stroke-width:2.6}
-#thinking-bulb:not(.lit) .bulb-base{stroke:#dbe8ff}
+/* Only animate a visible, active task indicator. */
+#thinking-bulb:not([hidden]){animation:thinking-bulb-pulse 1.7s ease-in-out infinite}
 #thinking-bulb:hover,#thinking-bulb:focus-visible{outline:1px solid #ffe7a7;outline-offset:1px}
 #thinking-bulb b{position:absolute;right:-4px;top:-4px;font:700 11px/17px system-ui;min-width:17px;padding:0 3px;border-radius:12px;background:#ffe293;color:#32260c}
 @media(max-width:161px){
@@ -60,4 +58,4 @@ body{display:flex;align-items:center;justify-content:center;font-family:Segoe UI
  #thinking-bulb{top:4px;right:4px}
  #thinking-bulb b{top:-2px;right:-2px}
 }
-@media(prefers-reduced-motion:reduce){#thinking-bulb.lit{animation:none}}
+@media(prefers-reduced-motion:reduce){#thinking-bulb:not([hidden]){animation:none}}

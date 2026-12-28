@@ -1,9 +1,10 @@
 'use strict';
-const {app,BrowserWindow,Tray,Menu,nativeImage,ipcMain,screen,clipboard,dialog} = require('electron');
+const {app,BrowserWindow,Tray,Menu,nativeImage,ipcMain,screen,clipboard,dialog,powerMonitor} = require('electron');
 const path=require('node:path');
 const fs=require('node:fs');
 const {createDesk}=require('./desk.cjs');
-let desk;
+const {pinPet}=require('./pin.cjs');
+let desk,pin;
 const {createBridge,EMOTION_STATE}=require('./bridge.cjs');
 const {agentName,stateName}=require('./status-display.js');
 const {verified}=require('../scripts/bootstrap.cjs');
@@ -71,7 +72,7 @@ function defaultPosition(){const a=screen.getPrimaryDisplay().workArea;return {x
 function sendState(state){if(windowPet&&!windowPet.isDestroyed())windowPet.webContents.send('hachi:state',state);desk?.publish();}
 function applySettings(){
  if(windowPet&&!windowPet.isDestroyed()){
-  windowPet.setAlwaysOnTop(settings.alwaysOnTop,'floating');
+  pin.apply();
   windowPet.setIgnoreMouseEvents(settings.locked, settings.locked?{forward:true}:undefined);
   lastCursor='';
   windowPet.webContents.send('hachi:settings',petSettings());
@@ -105,9 +106,11 @@ function makeMenu(){
  const items=[
   {label:`HachiOrb · ${agentName(snapshot?.agent)} · ${stateName(snapshot)}`,enabled:false},
   {label:'打开消息中心'+(desk?.mail.unread()?' · '+desk.mail.unread()+' 条未读':''),click:()=>desk.open()},
+  {label:'查看任务与最近完成',click:()=>{if(!windowPet.isVisible())windowPet.showInactive();desk.toggleTasks();}},
   {label:'四个 Agent 最近状态',submenu:agentMenu},
   {type:'separator'},
   {label:'显示 / 隐藏',click:()=>windowPet.isVisible()?windowPet.hide():windowPet.show()},
+  {label:'将小球带到前面',click:()=>pin.bringForward()},
   {label:'始终置顶',type:'checkbox',checked:settings.alwaysOnTop,click:i=>{settings.alwaysOnTop=i.checked;applySettings()}},
   {label:'锁定球体（鼠标穿透）',type:'checkbox',checked:settings.locked,click:i=>{settings.locked=i.checked;applySettings()}},
   {label:'眼睛跟随全桌面鼠标',type:'checkbox',checked:settings.followCursor,click:i=>{settings.followCursor=i.checked;applySettings()}},
@@ -195,7 +198,14 @@ async function setupApp(){
   webPreferences:{preload:path.join(__dirname,'preload.cjs'),nodeIntegration:false,contextIsolation:true,sandbox:true,webSecurity:true,devTools:!app.isPackaged}
  });
  windowPet.setMenuBarVisibility(false);
- windowPet.setAlwaysOnTop(settings.alwaysOnTop,'floating');
+ let nativePin;
+ try{nativePin=require('./windows-pin.cjs').windowsPin(windowPet);}
+ catch(err){console.warn('Native pin check unavailable:',err.message);}
+ pin=pinPet(windowPet,()=>settings.alwaysOnTop,nativePin);
+ powerMonitor.on('resume',pin.recover);
+ powerMonitor.on('unlock-screen',pin.recover);
+ screen.on('display-metrics-changed',pin.recover);
+ screen.on('display-removed',pin.recover);
  windowPet.webContents.setWindowOpenHandler(()=>({action:'deny'}));
  windowPet.webContents.on('will-navigate',e=>e.preventDefault());
  windowPet.on('close',e=>{
@@ -224,7 +234,7 @@ async function setupApp(){
  tray.on('double-click',()=>desk.open());
  refreshTray();
  // Return from expired completion/attention states to the next still-active Agent.
- statusTimer=setInterval(()=>bridge?.refresh(),2000);
+ statusTimer=setInterval(()=>{bridge?.refresh();pin.verify();},2000);
  cursorTimer=setInterval(()=>{
   if(!windowPet||windowPet.isDestroyed()||!windowPet.isVisible()||!settings.followCursor)return;
   const p=screen.getCursorScreenPoint(),b=windowPet.getBounds();
@@ -236,7 +246,7 @@ async function setupApp(){
 }
 if(!app.requestSingleInstanceLock())app.quit();
 else{
- app.on('second-instance',()=>windowPet?.showInactive());
+ app.on('second-instance',()=>pin?.bringForward());
  app.on('before-quit',()=>{app.isQuitting=true;clearInterval(cursorTimer);clearInterval(statusTimer)});
  app.on('window-all-closed',()=>{/* Stay in tray until explicitly quit */});
  app.whenReady().then(()=>{app.setAppUserModelId('org.hachiorb.desktop');return setupApp()}).catch(e=>{dialog.showErrorBox('HachiOrb 无法启动',e.message);app.quit()});

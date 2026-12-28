@@ -17,7 +17,7 @@
       .sort((a,b)=>(ORDER.indexOf(a.agent)>>>0)-(ORDER.indexOf(b.agent)>>>0)||a.agent.localeCompare(b.agent));
   }
   function running(status){
-    return activeAgents(status).filter(a=>a.state==='working'||a.state==='thinking');
+    return activeAgents(status).filter(a=>!a.attention&&(a.state==='working'||a.state==='thinking'));
   }
   function taskGroups(status,history=[],finished=new Map()){
     const describe=a=>({name:agentName(a.agent),detail:stateName(a)+

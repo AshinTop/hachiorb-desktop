@@ -70,11 +70,10 @@
   if(changed && status.agent!=='manual' && ['done','error'].includes(status.state))react(status.state);
   const busy=HachiStatus.running(status);
   const count=busy.length;
-  thinkingBulb.hidden=!showStatus;
-  thinkingBulb.classList.toggle('lit',count>0);
+  thinkingBulb.hidden=!showStatus||count===0;
   const badge=thinkingBulb.querySelector('b');
   badge.hidden=!count;badge.textContent=String(count);
-  const tip=count?count+' 个 Agent 进行中 · '+busy.map(a=>HachiStatus.agentName(a.agent)).join('、'):'任务动态 · 查看最近完成';
+  const tip=count?count+' 个 Agent 进行中 · '+busy.map(a=>HachiStatus.agentName(a.agent)).join('、'):'查看任务';
   thinkingBulb.title=tip;thinkingBulb.setAttribute('aria-label',tip);
  }
  window.hachi.onState(updateStatus);

@@ -29,7 +29,11 @@ function taskPanel(pet,status,history){
  ipcMain.on('tasks:close',e=>{if(e.sender===win?.webContents)close();});
  ipcMain.on('hachi:tasks',e=>{
   const owner=pet();
-  if(!owner||e.sender!==owner.webContents||Date.now()-blurred<220)return;
+  if(owner&&e.sender===owner.webContents&&Date.now()-blurred>=220)toggle();
+ });
+ function toggle(){
+  const owner=pet();
+  if(!owner||owner.isDestroyed()||!owner.isVisible())return;
   if(win&&!win.isDestroyed()){close();return;}
   const panel=win=new BrowserWindow({parent:owner,width:274,height:238,show:false,
    frame:false,resizable:false,skipTaskbar:true,maximizable:false,minimizable:false,
@@ -49,7 +53,7 @@ function taskPanel(pet,status,history){
    if(win===panel){win=null;ready=false;}
   });
   panel.loadFile(path.join(__dirname,'tasks.html')).catch(()=>close());
- });
- return update;
+ }
+ return {update,toggle};
 }
 module.exports={taskPanel};
