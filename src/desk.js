@@ -45,6 +45,7 @@ function botLabel(c){
 function select(next){
  if(channel===next)return;
  drafts.set(channel,$('message').value);
+ revealChannel(next);
  channel=next;$('message').value=drafts.get(next)||'';
  run('select',next);render();focusThread();
 }
@@ -54,6 +55,45 @@ function readVisible(){
  if(data.messages.some(m=>m.channel===channel&&m.unread)){
   reading=true;run('read',channel).finally(()=>{reading=false;});
  }
+}
+const compact=matchMedia('(max-width:630px)');
+function filterBots(){
+ const search=$('botFilter').value.trim().toLowerCase();
+ const list=document.querySelectorAll('#groks button');
+ for(const b of list){
+  const bot=b.dataset.channel==='grok-bot'?data.config:data.bots.find(x=>x.channel===b.dataset.channel);
+  b.hidden=!!search&&!(b.textContent+' '+bot?.target).toLowerCase().includes(search);
+ }
+ $('noBots').hidden=[...list].some(b=>!b.hidden);
+}
+function revealChannel(key){
+ const btn=[...document.querySelectorAll('#channels button')].find(b=>b.dataset.channel===key);
+ if(!btn)return;
+ const group=btn.closest('details');
+ if(btn.hidden){$('botFilter').value='';filterBots();}
+ group.open=true;
+ if(compact.matches)for(const other of document.querySelectorAll('aside details'))if(other!==group)other.open=false;
+ if(tab==='chat')requestAnimationFrame(()=>btn.scrollIntoView({block:'nearest',inline:'nearest'}));
+}
+function groupPrefs(){
+ const groups=[...document.querySelectorAll('aside details')];
+ for(const group of groups){
+  const saved=localStorage.getItem('group-'+group.id);
+  if(saved!==null)group.open=saved==='open';
+  group.addEventListener('toggle',()=>{
+   if(compact.matches&&group.open)for(const other of groups)if(other!==group)other.open=false;
+   if(!compact.matches)localStorage.setItem('group-'+group.id,group.open?'open':'closed');
+  });
+ }
+ $('botFilter').addEventListener('input',filterBots);
+ compact.addEventListener('change',()=>{
+  if(compact.matches)revealChannel(channel);
+  else for(const g of groups){
+   const saved=localStorage.getItem('group-'+g.id);
+   g.open=saved===null?g.id!=='recent':saved==='open';
+  }
+ });
+ if(compact.matches)revealChannel(channel);
 }
 let botSignature='';
 function updateBotList(config){
@@ -82,6 +122,10 @@ function updateBotList(config){
   const detail=node('small','Grok · …'+target.target.slice(-6));b.children[1].append(detail);
  }
  if(!channels[channel]){channel='grok-bot';$('message').value='';}
+ $('botCount').textContent=config.target?String(names.length):'';
+ $('botFilter').hidden=names.length<5;
+ if($('botFilter').hidden)$('botFilter').value='';
+ filterBots();
 }
 function render(){
  const {messages,config,status}=data;
@@ -89,10 +133,17 @@ function render(){
  $('botNotice').textContent=data.botNotice||(config.allBots?(data.discovering?'正在查找个人 Bot…':'当前账号 · '+(1+data.bots.length)+' 个个人 Bot'):'');
  $('warning').textContent=data.warning;$('warning').hidden=!data.warning;
  $('total').textContent=data.unread||'';
- for(const b of $('channels').children){
+ for(const b of document.querySelectorAll('#channels button')){
   b.setAttribute('aria-pressed',String(channel===b.dataset.channel));
   b.querySelector('b').textContent=messages.filter(m=>m.unread&&m.channel===b.dataset.channel).length||'';
  }
+ for(const group of document.querySelectorAll('#channels details')){
+  const total=[...group.querySelectorAll('button b')].reduce((n,b)=>n+Number(b.textContent),0);
+  group.querySelector('summary b').textContent=total||'';
+  group.classList.toggle('current',!!group.querySelector('[aria-pressed=true]'));
+ }
+ const notice=status.agents.find(a=>!a.stale&&a.attention);
+ $('activityHint').textContent=notice?HachiStatus.stateName(notice):'';
  const ids=['codex','cursor','workbuddy','grok-bot'];
  ids.sort((a,b)=>Number(status.agent===b)-Number(status.agent===a));
  $('agents').replaceChildren(...ids.map(id=>{
@@ -233,7 +284,8 @@ async function start(){
  data=await request('view');channel=data.channel;$('version').textContent='v'+data.version;
  for(const [key,[symbol,name]] of Object.entries(channels)){
   const b=button('',()=>select(key));b.dataset.channel=key;
-  b.append(node('span',symbol,'icon'),node('span',name),node('b'));$('channels').append(b);
+  b.append(node('span',symbol,'icon'),node('span',name),node('b'));const id=key==='grok-bot'?'groks':['codex','cursor'].includes(key)?'tasks':'tools';
+  $(id).querySelector('.items').append(b);
  }
  for(const b of document.querySelectorAll('[data-panel]'))b.onclick=()=>panel(b.dataset.panel);
  for(const el of document.querySelectorAll('[data-pref]'))el.onchange=()=>run('preference',{key:el.dataset.pref,value:el.dataset.pref==='size'?Number(el.value):el.tagName==='SELECT'?el.value:el.checked});
@@ -300,6 +352,6 @@ async function start(){
  $('feed').onscroll=readVisible;
  window.addEventListener('focus',readVisible);
  window.desk.subscribe(next=>{data=next;render();});
- configForm();render();panel('chat');
+ configForm();render();groupPrefs();panel('chat');
 }
 start().catch(e=>toast(e.message));

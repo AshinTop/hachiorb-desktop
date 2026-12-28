@@ -35,7 +35,11 @@ HachiOrb v1.5.0 接入了 [AshinTop/grok-ball-pro](https://github.com/AshinTop/g
 - 模型对话可接本地或 HTTPS Chat Completions 服务。
 - 本机消息桥支持令牌、去重、排队、回执和重启恢复。
 
-[查看接入步骤和隐私说明](INTEGRATIONS.md#消息中心--v15)
+### 按工具查看配置步骤
+
+[从第一次配置开始](INTEGRATIONS.md) · [Codex](INTEGRATIONS.md#codex) · [Cursor](INTEGRATIONS.md#cursor) · [WorkBuddy](INTEGRATIONS.md#workbuddy) · [Grok Bot](INTEGRATIONS.md#grok-bot) · [通用消息桥](INTEGRATIONS.md#通用消息桥) · [模型对话](INTEGRATIONS.md#模型对话)
+
+消息中心按任务动态、Grok Bot、其他会话分组。点击组名可折叠，未读数保留在标题。个人 Bot 达到 5 个后，可以按名称或 ID 查找。
 
 ## 功能一览
 
@@ -89,7 +93,7 @@ HachiOrb v1.5.0 接入了 [AshinTop/grok-ball-pro](https://github.com/AshinTop/g
 
 AI Hook 把事件发送到本机状态接口 `http://127.0.0.1:4173/api/state`。若默认端口已占用，HachiOrb 会尝试 `4174` 或 `4175`，实际端口可从系统托盘查看。只有 HachiOrb 正在运行时才能收到新的事件；之前发生的事件不会回放。
 
-Hook 仅用于传递 Agent 状态，不读取或上传提示词、聊天正文、生成代码、工具参数或密钥。首次启动可能联网下载经 SHA-1 校验的 Grok Ball Pro 固定版本动画引擎；后续缓存后可以离线运行。
+状态接口只接收短标签和状态。开启「接收最终回复」后，Codex 从本机新增的任务事件中提取最终答复，Cursor 通过 Windows 本机命名管道配对回复与结束事件。两者的回复只在本机加密保存。首次启动可能联网下载经 SHA-1 校验的 Grok Ball Pro 固定版本动画引擎；后续缓存后可以离线运行。
 
 ## 常见问题
 
@@ -98,7 +102,7 @@ Hook 仅用于传递 Agent 状态，不读取或上传提示词、聊天正文�
 - **WorkBuddy 一直显示待机：** 检查安装器是否成功注册 WorkBuddy 插件，确认 `node --version` 为 22 或更新版本，然后完全退出 WorkBuddy 再打开。
 - **连接测试通过，状态仍不变化：** 连接测试只检查本机接口。还需确认 AI 工具触发了 Hook，并在事件发生时保持 HachiOrb 运行。
 - **提示配置格式不支持：** 安装器会保留原文件；检查配置目录中的 `.hachiorb-backup-*` 备份，再按照错误信息手动合并。
-- **找不到消息中心或 9 款球体** 请核对版本号并使用 v1.5.0 便携包。
+- **找不到消息中心或 9 款球体** 请核对版本号并使用 v1.5.2 或更新的便携包。
 
 ## 更新 HachiOrb
 

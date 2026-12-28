@@ -8,7 +8,16 @@
 <nav aria-label="桌宠控制台"><button data-panel="chat">消息 <b id="total"></b></button><button data-panel="looks">表情</button><button data-panel="settings">连接</button></nav></header>
 <div id="warning" role="alert" hidden></div>
 <main id="chat">
-<aside><h3>会话</h3><div id="channels"></div><h3>最近上报</h3><div id="agents"></div></aside>
+<aside aria-label="会话分组">
+<div id="channels">
+<details id="tasks" open><summary>任务动态 <b></b></summary><div class="items"></div></details>
+<details id="groks" open><summary>Grok Bot <span id="botCount"></span><b></b></summary>
+<input id="botFilter" type="search" placeholder="搜索名称或 ID" aria-label="搜索个人 Bot" autocomplete="off" hidden>
+<div class="items"></div><p id="noBots" hidden>没有匹配的 Bot</p></details>
+<details id="tools" open><summary>其他会话 <b></b></summary><div class="items"></div></details>
+</div>
+<details id="recent"><summary>最近上报 <span id="activityHint"></span></summary><div id="agents"></div></details>
+</aside>
 <section class="thread">
 <div class="title"><div><h2 id="recipient"></h2><small id="connection"></small></div>
 <button id="refresh" hidden>同步</button><button id="delete" title="清空本机记录">清空</button></div>

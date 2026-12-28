@@ -114,3 +114,41 @@ input{accent-color:var(--pop);vertical-align:middle}
 @media(max-width:630px){#channels button{flex:none}}
 
 #channels .icon{flex-shrink:0}
+
+/* The bot list scrolls independently so task updates remain within reach. */
+aside details{min-width:0}
+aside summary{display:flex;align-items:center;gap:7px;cursor:pointer;color:var(--muted);font-size:12px;font-weight:600;border-radius:9px;padding:8px 9px;list-style:none;min-height:34px}
+aside summary::before{content:'';width:6px;height:6px;border:solid currentColor;border-width:0 1.5px 1.5px 0;transform:rotate(-45deg);margin-right:2px}
+aside details[open]>summary::before{transform:rotate(45deg) translateY(-2px)}
+aside summary:hover{background:var(--panel)}
+aside summary:focus-visible{outline:2px solid var(--pop)}
+aside details.current>summary,#activityHint{color:var(--pop)}
+#channels{margin:0}
+#channels .items{padding:1px 0 5px}
+#channels button{padding:6px 9px;gap:8px;min-width:0}
+#channels .icon{width:26px;height:26px;line-height:26px;font-size:12px;border-radius:9px}
+#channels button[data-channel] .icon{background:#34426c;color:#d9e1ff}
+#groks button[data-channel] .icon{background:#080e1d;color:#fff}
+#tools button[data-channel] .icon{background:#214450;color:#c8f4e9}
+#groks .items{max-height:min(31vh,196px);overflow:auto;scrollbar-width:thin;scrollbar-color:#42516b transparent}
+#botFilter{padding:7px 10px;margin:3px 0 7px;font-size:12px}
+#noBots{padding:4px 12px 10px}
+#botCount{color:var(--muted);font-size:11px}
+#recent{border-top:1px solid var(--line);padding-top:4px;margin-top:4px}
+#recent .agent{font-size:12px;padding:5px 7px}
+@media(max-width:630px){
+ aside{display:grid;grid-template-columns:1fr 1fr 1fr 1fr;position:relative;overflow:visible;gap:0;padding:3px 6px}
+ #channels{display:contents}
+ aside summary{gap:3px;justify-content:center;white-space:nowrap;padding:5px 1px;font-size:11px}
+ aside summary::before,#botCount{display:none}
+ aside summary b:not(:empty){margin-left:0;padding:0 4px;font-size:10px}
+ aside details[open] summary{background:var(--panel)}
+ #recent{border:0;padding:0;margin:0}
+ #channels .items,#recent #agents{position:absolute;inset:auto 6px 0 6px;display:flex;overflow:auto;gap:4px;max-height:50px;padding:2px 0;align-items:center}
+ aside:has(details[open]){padding-bottom:50px}
+ #channels button{white-space:nowrap;flex:none;max-width:158px}
+ #botFilter:not([hidden]){position:absolute;bottom:51px;left:6px;width:calc(100% - 12px);margin:0}
+ aside:has(#groks[open] #botFilter:not([hidden])){padding-bottom:86px}
+ #noBots{position:absolute;bottom:7px;left:8px}
+ #activityHint{display:none}
+}
